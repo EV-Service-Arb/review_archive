@@ -398,7 +398,7 @@ Follow `gmaps_optimal_placement` / `aquafix`: edition 2024, nightly via
 `v_flakes` (`github:valeratrades/v_flakes?ref=v1.6`), `eyre` + `color-eyre`, the
 same `rustfmt.toml`, `v_flakes.github` generated workflows, container via
 `v_flakes.container.implement` (mount `/data`, `healthPath = "/health"`,
-`chromium` in the image) and `github.containerRelease = { registry = "ghcr.io/service-arb"; }`.
+`chromium` in the image) and `github.containerRelease = { }` (the image path is derived from the repo: `ghcr.io/ev-service-arb/review_archive`).
 A `v*` tag is a release — do not tag.
 
 ## Tests

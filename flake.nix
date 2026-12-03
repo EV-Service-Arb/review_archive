@@ -61,7 +61,7 @@
           inherit pkgs pname rs;
           enable = true;
           inherit oldestSupportedVersion; inherit newestSupportedNightly;
-          containerRelease = { registry = "ghcr.io/ev-service-arb"; };
+          containerRelease = { };
           jobs.default = true;
           lfs = false;
           gitignore.extra = ''
@@ -246,9 +246,18 @@
         '';
 
         containerStd = v_flakes.container.implement {
-          inherit pkgs pname;
+          inherit pkgs;
           containers."" = {
             inherit port;
+            secretEnv = {
+              PANEL_ASSERTION_KEYS = "required";
+              GBP_CLIENT_ID = "optional";
+              GBP_CLIENT_SECRET = "optional";
+              GBP_REFRESH_TOKEN = "optional";
+              SENTRY_DSN = "optional";
+              ALERT_WEBHOOK_ERROR = "optional";
+              ALERT_WEBHOOK_WARN = "optional";
+            };
             mounts = [ "/data" ];
             sqlite = [ "/data/review_archive.db" ];
             # Chromium's own, a lost sign-in being the `signed_out` halt
@@ -275,7 +284,7 @@
             cat <<'EOF'
             nix develop                       toolchain, sqlite, cargo-insta (and chromium on Linux)
             nix build                         the review_archive binary
-            nix build .#${pname}-container    OCI image with chromium-headless-shell (Linux only), its binary checked to start it
+            nix build .#container            OCI image with chromium-headless-shell (Linux only), its binary checked to start it
             nix build .#mfe                   the dashboard bundle (served under /mfe/)
             nix run .#dev-mfe [-- <held>]     the dashboard, built and served locally at /, holding those permissions
             nix run .#build-mfe -- <dir>      the dashboard's bundle, debug, into <dir>
@@ -344,7 +353,7 @@
         # the conductor's queries cache, where every Places answer is kept: the config's
         # `queries_cache`, set through the settings' environment
         containers = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-          lib.mapAttrs (_: c: c // { contract = c.contract // { consumes.REVIEW_ARCHIVE_SERVER_QUERIES_CACHE = "panel.queries_cache"; }; }) containerStd.containers
+          lib.mapAttrs (_: c: c // { contract = c.contract // { consumes.REVIEW_ARCHIVE_SERVER_QUERIES_CACHE = "site_conductor.queries_cache"; }; }) containerStd.containers
         );
 
         devShells.default =
