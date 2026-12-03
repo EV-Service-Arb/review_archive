@@ -3,7 +3,7 @@
 // `pushState` (no reload); leaving for the sites and coming back must find the same running dashboard, not a second
 // one mounted beside it.
 // `SA_CONDUCTOR_ORIGIN=<origin> node examples/host_navigation.cjs` inside `nix develop`, the origin
-// site_conductor's `nix run .#local-stack -- --watch` (the one it prints), its signed-in user holding two GMBs or more.
+// conductor's `nix run .#local-stack -- --watch` (the one it prints), its signed-in user holding two GMBs or more.
 const path = require('path');
 const { chromium } = require(path.dirname(process.env.PLAYWRIGHT_CLI_JS));
 const assert = require('assert');

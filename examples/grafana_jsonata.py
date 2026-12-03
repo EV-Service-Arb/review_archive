@@ -1,5 +1,5 @@
 """Evaluates a JSONata root over /me/overview with Infinity's own engine, in the conductor's Grafana
-of its local stack (site_conductor's `nix run .#local-stack`, its dev sign-in):
+of its local stack (conductor's `nix run .#local-stack`, its dev sign-in):
 `SA_CONDUCTOR_ORIGIN=<its origin> python3 examples/grafana_jsonata.py '<root>'`. The root yields rows with a string `o`
 (`$[0].locations.{"o": $string(...)}`); one that never reads its input comes back null.
 """

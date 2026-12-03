@@ -14,7 +14,7 @@
 
   outputs = { self, v_flakes, browser_manipulation }:
     let
-      # the first of this repository's ten in SA_PORT_RANGE: site_conductor's docs/port_range.md
+      # the first of this repository's ten in SA_PORT_RANGE: conductor's docs/port_range.md
       SA_PORTS = 52810;
       inherit (v_flakes) flake-utils pre-commit-hooks;
       manifest = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package;
@@ -353,7 +353,7 @@
         # the conductor's queries cache, where every Places answer is kept: the config's
         # `queries_cache`, set through the settings' environment
         containers = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-          lib.mapAttrs (_: c: c // { contract = c.contract // { consumes.REVIEW_ARCHIVE_SERVER_QUERIES_CACHE = "site_conductor.queries_cache"; }; }) containerStd.containers
+          lib.mapAttrs (_: c: c // { contract = c.contract // { consumes.REVIEW_ARCHIVE_SERVER_QUERIES_CACHE = "conductor.queries_cache"; }; }) containerStd.containers
         );
 
         devShells.default =

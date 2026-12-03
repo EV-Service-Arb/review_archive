@@ -3,7 +3,7 @@
 // gone cards appeal and withdraw by drag, back returns, and a card's switch writes and redraws — all in one page
 // load and one Grafana frame.
 // `SA_CONDUCTOR_ORIGIN=<origin> node examples/with_grafana.cjs <gmail> <facet>` inside `nix develop`, the
-// origin the conductor's (site_conductor's `nix run .#local-stack`, its dev sign-in). The switch and the drags write: run the stack on a copy of the data dir
+// origin the conductor's (conductor's `nix run .#local-stack`, its dev sign-in). The switch and the drags write: run the stack on a copy of the data dir
 // (`REVIEW_ARCHIVE_DATA_DIR`).
 const path = require('path');
 const { chromium } = require(path.dirname(process.env.PLAYWRIGHT_CLI_JS));
