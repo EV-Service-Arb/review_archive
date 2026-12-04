@@ -275,6 +275,7 @@
           "internal",
           "invalid",
           "not_found",
+          "places_refused",
           "timed_out",
           "too_large",
           "unauthenticated",
@@ -866,13 +867,10 @@
             ],
             "description": "A scan of it under way or waiting."
           },
-          "scan_cost": {
-            "description": "What its latest scheduled walk spent; a first screen's worth for a place never walked.\n`null` while no walk starts: walks unpriced, or a first screen past the hour's limit.",
+          "scan_steps": {
+            "description": "Steps its latest scheduled walk took; a first screen's for a place never walked.",
             "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer"
           },
           "snapshots_30d": {
             "description": "Screenshots taken over the last 30 days.",
@@ -922,7 +920,7 @@
           "last_run_error",
           "held",
           "scan",
-          "scan_cost"
+          "scan_steps"
         ],
         "type": "object"
       },
@@ -1520,8 +1518,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "tokens": {
-            "description": "What its walk cost, paid or not.",
+          "walked": {
+            "description": "Steps its walk took, paid or not.",
             "format": "int64",
             "type": "integer"
           }
@@ -1537,7 +1535,7 @@
           "new",
           "changed",
           "gone",
-          "tokens"
+          "walked"
         ],
         "type": "object"
       },
@@ -2322,6 +2320,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Captures a place without registering it.",
@@ -2336,12 +2344,21 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
           "unclaimable": 403
         },
-        "x-permission": "sa:review_archive:archive:operate"
+        "x-permission": "sa:review_archive:archive:operate",
+        "x-quote": {
+          "places.details": 1,
+          "places.search": 1
+        },
+        "x-spends": [
+          "places.search",
+          "places.details"
+        ]
       }
     },
     "/captures/{file}": {
@@ -2447,6 +2464,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "A capture's WebP, provenance in its Exif.",
@@ -2460,6 +2487,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -2571,6 +2599,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "A job: `queued`, `running`, `done` or `failed`; on `done`, the reviews its run listed with their capture URLs (for a capture of `review_ids`, those of them it found).",
@@ -2584,6 +2622,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -2698,6 +2737,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Every band's published layout of a dock: what a browser without one of its own starts from.",
@@ -2711,6 +2760,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -2846,6 +2896,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Publishes a dock's layout at a band for every browser without one of its own.",
@@ -2860,6 +2920,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
@@ -2961,6 +3022,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Who is signed in.",
@@ -2974,6 +3045,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -3073,6 +3145,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "The archive's tag on each of the member's GMBs, for the conductor's page.",
@@ -3086,6 +3168,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -3212,6 +3295,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "What happened to the GMB's reviews and scans: reviews that appeared, went (suspended with 5 stars, else removed) or returned, appeals asked and withdrawn, failed scans of its place. Whole UTC days, newest first; `next` pages back.",
@@ -3226,6 +3319,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -3344,6 +3438,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Withdraws the open request; it stays on record as withdrawn.",
@@ -3357,6 +3461,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -3481,6 +3586,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Records that the removed review's reinstatement was asked of Google, now.",
@@ -3494,6 +3609,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -3633,6 +3749,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Switches the GMB's track of a place on or off, or marks it a favorite; the place's target stays as it is.",
@@ -3647,6 +3773,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
@@ -3773,6 +3900,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "A tracked place's reviews in four columns: snapshotted, suspended, removed, reinstating.",
@@ -3786,6 +3923,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -3911,6 +4049,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Asks Google about a tracked place again: its id, name and address become what Google gives now, the member paying as their GMB's gmail.",
@@ -3924,10 +4072,17 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
-        }
+        },
+        "x-quote": {
+          "places.details": 1
+        },
+        "x-spends": [
+          "places.details"
+        ]
       }
     },
     "/me/gmbs/{gmb}/tracks/{target}/runs": {
@@ -4067,6 +4222,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "A tracked place's runs, newest first.",
@@ -4081,6 +4246,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -4207,6 +4373,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Queues a scan of a tracked place, on top of its schedule; the member who asks pays for it in tokens.",
@@ -4220,6 +4396,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -4329,6 +4506,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "The member's gmails, each with its GMBs and their places as tracked, by screenshots over the last 7 days.",
@@ -4342,6 +4529,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -4441,6 +4629,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Every setting back to its default.",
@@ -4454,6 +4652,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -4551,6 +4750,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "What the member chose, each beside its default.",
@@ -4564,6 +4773,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -4682,6 +4892,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Chooses what the patch names; the rest stays.",
@@ -4696,6 +4916,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
@@ -4811,6 +5032,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Whether reviews stick: of those posted since their place's first scan, the share still listed 1 to 90 days after, over the member's GMBs and by stars, by posts a day, by week and by GMB.",
@@ -4825,6 +5056,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -4936,6 +5168,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "A review with every version and capture.",
@@ -4949,6 +5191,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -5096,6 +5339,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Per target and UTC day: new, changed, gone, mean rating, histogram.",
@@ -5110,6 +5363,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -5213,6 +5467,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Every watched place.",
@@ -5226,6 +5490,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -5345,9 +5610,19 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
-        "summary": "Watches a place: a place id, or a Maps URL, resolved through Places, the caller paying.",
+        "summary": "Watches a place: a place id, or a Maps URL, resolved through Places on the key the conductor hands, the caller paying.",
         "tags": [
           "http"
         ],
@@ -5359,12 +5634,21 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
           "unclaimable": 403
         },
-        "x-permission": "sa:review_archive:archive:operate"
+        "x-permission": "sa:review_archive:archive:operate",
+        "x-quote": {
+          "places.details": 1,
+          "places.search": 1
+        },
+        "x-spends": [
+          "places.search",
+          "places.details"
+        ]
       }
     },
     "/targets/{id}": {
@@ -5472,6 +5756,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Disables the target. Nothing archived is deleted.",
@@ -5485,6 +5779,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -5595,6 +5890,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "A target with its last run, what is archived, and the next scheduled scan.",
@@ -5608,6 +5913,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -5739,6 +6045,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Changes what the patch names; the rest stays.",
@@ -5753,6 +6069,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
@@ -5875,6 +6192,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "The target's archive: `manifest.json` and the first capture of each review.",
@@ -5889,6 +6216,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -6030,6 +6358,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "The target's reviews as archived.",
@@ -6044,6 +6382,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -6174,6 +6513,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "The target's runs, newest first.",
@@ -6188,6 +6537,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -6301,6 +6651,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Scans the target now, ahead of the scheduled scans.",
@@ -6314,6 +6674,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -6417,6 +6778,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Every hook, never its secret.",
@@ -6430,6 +6801,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403
@@ -6550,6 +6922,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Subscribes to events.",
@@ -6564,6 +6946,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "too_large": 413,
           "unauthenticated": 401,
@@ -6670,6 +7053,16 @@
               }
             },
             "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
           }
         },
         "summary": "Removes the hook and whatever it was still owed.",
@@ -6683,6 +7076,7 @@
           "internal": 500,
           "invalid": 400,
           "not_found": 404,
+          "places_refused": 502,
           "timed_out": 408,
           "unauthenticated": 401,
           "unclaimable": 403

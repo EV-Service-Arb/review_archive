@@ -1,5 +1,5 @@
-//! The conductor's GMBs, balances and walk prices, as its last snapshot told them, the feed of what
-//! walks cost, which it charges from, and the feed of what they did, whoever paid.
+//! The conductor's GMBs and what each person's walks may take, as its last snapshot told them, the
+//! feed of the walks it charges, and the feed of what they did, whoever paid.
 
 use std::collections::HashMap;
 
@@ -7,7 +7,7 @@ use eyre::WrapErr;
 use jiff::Timestamp;
 use review_archive_core::{
 	Rejected, TargetId, TargetKind,
-	dto::{Charge, ChargePage, Country, OnGoogle, Snapshot, UsagePage, Used},
+	dto::{Allowance, Charge, ChargePage, Country, OnGoogle, Snapshot, UsagePage, Used},
 	fmt_ts,
 };
 use sa_core::prices::Item;
@@ -20,7 +20,6 @@ struct ChargeRow {
 	id: i64,
 	run_id: i64,
 	payers: String,
-	spent: i64,
 	kick_back: bool,
 	label: String,
 	at: String,
@@ -31,12 +30,11 @@ impl Store {
 	/// contradicts the mirror. A removed GMB loses its track, as an untrack does; one not removed
 	/// and without a track gets one, on its place in its language.
 	pub async fn apply_snapshot(&self, snap: &Snapshot, now: Timestamp) -> eyre::Result<()> {
-		if let Some((sub, b)) = snap.balances.iter().find(|(_, b)| **b < 0) {
-			return Err(Rejected::invalid(format!("{sub}'s balance is {b}; balances are 0 or more")).into());
-		}
-		let walk_prices: Vec<_> = snap.prices.iter().filter(|(i, _)| matches!(i, Item::Walk(_))).collect();
-		if let Some((item, p)) = walk_prices.iter().find(|(_, p)| **p < 0) {
-			return Err(Rejected::invalid(format!("{item}'s price is {p}; prices are 0 or more")).into());
+		if let Some((sub, n)) = snap.allowances.iter().find_map(|(s, a)| match a {
+			Allowance::Steps(n) if *n < 0 => Some((s, n)),
+			_ => None,
+		}) {
+			return Err(Rejected::invalid(format!("{sub} may take {n} steps; an allowance is 0 or more")).into());
 		}
 		if let Some(g) = snap.gmbs.iter().find(|g| !g.removed && g.country.is_none()) {
 			return Err(Rejected::invalid(format!("GMB {} is not removed and has no country", g.id)).into());
@@ -141,23 +139,18 @@ impl Store {
 				.await
 				.wrap_err("tracking a GMB's place")?;
 		}
-		sqlx::query("DELETE FROM mirror_balances").execute(&mut *tx).await.wrap_err("dropping the old balances")?;
-		for (sub, balance) in &snap.balances {
-			sqlx::query("INSERT INTO mirror_balances (sub, balance) VALUES (?, ?)")
+		sqlx::query("DELETE FROM mirror_allowances").execute(&mut *tx).await.wrap_err("dropping the old allowances")?;
+		for (sub, allowance) in &snap.allowances {
+			let steps = match allowance {
+				Allowance::Steps(n) => Some(*n),
+				Allowance::Unbounded => None,
+			};
+			sqlx::query("INSERT INTO mirror_allowances (sub, steps) VALUES (?, ?)")
 				.bind(sub.to_string())
-				.bind(balance)
+				.bind(steps)
 				.execute(&mut *tx)
 				.await
-				.wrap_err("mirroring a balance")?;
-		}
-		sqlx::query("DELETE FROM mirror_prices").execute(&mut *tx).await.wrap_err("dropping the old prices")?;
-		for (item, price) in walk_prices {
-			sqlx::query("INSERT INTO mirror_prices (item, price) VALUES (?, ?)")
-				.bind(item.to_string())
-				.bind(price)
-				.execute(&mut *tx)
-				.await
-				.wrap_err("mirroring a price")?;
+				.wrap_err("mirroring an allowance")?;
 		}
 		sqlx::query("UPDATE mirror_cursor SET charges_through = ?")
 			.bind(snap.charges_through)
@@ -180,7 +173,7 @@ impl Store {
 
 	/// The feed past `after`, `limit` at most.
 	pub async fn charges(&self, after: i64, limit: u32) -> eyre::Result<ChargePage> {
-		let rows: Vec<ChargeRow> = sqlx::query_as("SELECT id, run_id, payers, spent, kick_back, label, at FROM token_charges WHERE id > ? ORDER BY id LIMIT ?")
+		let rows: Vec<ChargeRow> = sqlx::query_as("SELECT id, run_id, payers, kick_back, label, at FROM token_charges WHERE id > ? ORDER BY id LIMIT ?")
 			.bind(after)
 			.bind(limit)
 			.fetch_all(&self.pool)
@@ -197,7 +190,6 @@ impl Store {
 				payers: serde_json::from_str(&r.payers).wrap_err_with(|| format!("charge {}'s payers {:?}", r.id, r.payers))?,
 				id: r.id,
 				key: format!("run:{}", r.run_id),
-				spent: r.spent,
 				used: used
 					.into_iter()
 					.map(|(item, units)| Ok((item.parse().wrap_err_with(|| format!("run {}'s usage item {item:?}", r.run_id))?, units)))
@@ -241,19 +233,16 @@ impl Store {
 	}
 }
 
-/// What the run's walk cost its payers, into the feed with the run's end.
+/// The run's walk, to be charged to its payers, into the feed with the run's end.
 pub(super) async fn charge(tx: &mut SqliteConnection, end: &RunEnd<'_>, now: Timestamp) -> eyre::Result<()> {
-	let spent = end.meter.spent();
-	if end.payers.is_empty() || spent == 0 {
+	if end.payers.is_empty() || end.meter.spent() == 0 {
 		return Ok(());
 	}
-	assert!(spent > 0, "a walk spends, never earns");
 	sqlx::query(
-		"INSERT INTO token_charges (run_id, payers, spent, kick_back, label, at)
-		 SELECT r.id, ?, ?, ?, COALESCE(t.label, t.name, t.place_id), ? FROM runs r JOIN targets t ON t.id = r.target_id WHERE r.id = ?",
+		"INSERT INTO token_charges (run_id, payers, kick_back, label, at)
+		 SELECT r.id, ?, ?, COALESCE(t.label, t.name, t.place_id), ? FROM runs r JOIN targets t ON t.id = r.target_id WHERE r.id = ?",
 	)
 	.bind(serde_json::to_string(end.payers)?)
-	.bind(spent)
 	.bind(end.kick_back)
 	.bind(fmt_ts(now))
 	.bind(end.run.0)

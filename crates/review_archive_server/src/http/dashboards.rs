@@ -150,13 +150,13 @@ const OVERVIEW_ROOT: &str = r#"(
       "post": latest_post.text, "post_at": latest_post.published_est ? latest_post.published_est : latest_post.first_seen,
       "responded": responded, "corrupted": corrupted, "captured": captured, "non_five_star": non_five_star, "suspended": suspended, "removed": removed, "reinstating": reinstating, "held": held,
       "last_run_at": last_run_at, "last_run_status": last_run_status, "last_run_error": last_run_error,
-      "scan": scan.state, "scan_since": scan.since, "scan_ahead": scan.ahead, "scan_cost": scan_cost, "no_walks": scan_cost = null
+      "scan": scan.state, "scan_since": scan.since, "scan_ahead": scan.ahead, "scan_steps": scan_steps
     })
   );
   $sort($append([], $rows[$type($lookup($order, key)) = "number"]), function($l, $r) { $lookup($order, $l.key) > $lookup($order, $r.key) })
 )"#;
 
-const OVERVIEW_COLUMNS: [(&str, Column); 35] = [
+const OVERVIEW_COLUMNS: [(&str, Column); 34] = [
 	("gmb", Column::Number),
 	("gmail", Column::Number),
 	("gmail_name", Column::String),
@@ -190,8 +190,7 @@ const OVERVIEW_COLUMNS: [(&str, Column); 35] = [
 	("scan", Column::String),
 	("scan_since", Column::String),
 	("scan_ahead", Column::Number),
-	("scan_cost", Column::Number),
-	("no_walks", Column::Boolean),
+	("scan_steps", Column::Number),
 ];
 
 /// The cards' columns the table shows, under its names, in its order.
@@ -239,11 +238,10 @@ const OVERVIEW_CONTENT: &str = r#"<div class="ra-grid">
     {{#if removed}}<span class="bad">removed: {{removed}}</span>{{/if}}
     {{#if reinstating}}<span class="warn">reinstating: {{reinstating}}</span>{{/if}}
     {{#if held}}<span class="warn" title="not scanned: every member tracking it is out of tokens">out of tokens</span>{{/if}}
-    {{#if no_walks}}<span class="warn" title="not scanned: walks are not priced, or cost more than the hour allows; ↻ says which">no walks</span>{{/if}}
   </div>
   <div class="ra-run">
     <span class="ra-line" title="{{last_run_error}}"><i class="ra-dot ra-dot-{{dot this}}"></i>{{scanline this}}{{lastline this}}{{#if last_run_status}}{{last_run_status}}{{else}}never scanned{{/if}}</span>
-    {{#if scan}}<span class="ra-btn"><i class="ra-spin"></i></span>{{else}}<button class="ra-btn" data-act="scan" title="scan now, on top of the schedule{{#unless no_walks}}: ≈ {{scan_cost}} tokens{{/unless}}">↻</button>{{/if}}
+    {{#if scan}}<span class="ra-btn"><i class="ra-spin"></i></span>{{else}}<button class="ra-btn" data-act="scan" title="scan now, on top of the schedule: ≈ {{scan_steps}} steps">↻</button>{{/if}}
     <button class="ra-btn" data-act="enable" title="scanned on the schedule"><i class="ra-switch{{#if enabled}} on{{/if}}"></i></button>
     <details class="ra-menu">
       <summary class="ra-btn" title="more">⋮</summary>
@@ -643,7 +641,7 @@ fn location(doc: &OpenApi) -> Value {
 				title: "Last run",
 				grid: [16, 9, 8, 4],
 			},
-			runs(&[("limit", "1")], &[("status", Column::String), ("seen", Column::Number), ("tokens", Column::Number)]),
+			runs(&[("limit", "1")], &[("status", Column::String), ("seen", Column::Number), ("walked", Column::Number)]),
 			json!({
 				"dock": { "minHRem": 6.5 },
 				"transparent": true,

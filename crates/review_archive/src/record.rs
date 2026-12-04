@@ -13,7 +13,7 @@ use review_archive_core::{
 	dto::{Counts, RunStatus, RunSummary},
 	reconcile,
 	schedule::Schedule,
-	tokens::{Meter, Tokens},
+	walks::{Meter, Walks},
 };
 
 use crate::{
@@ -50,8 +50,8 @@ pub struct Recorder<'a> {
 	pub now: fn() -> Timestamp,
 	/// How long a tripped Maps breaker waits.
 	pub schedule: &'a Schedule,
-	/// What members' balances and the account's hour allow.
-	pub tokens: &'a Tokens,
+	/// What the account's hour allows.
+	pub walks: &'a Walks,
 }
 
 impl Recorder<'_> {
@@ -65,13 +65,8 @@ impl Recorder<'_> {
 	/// with the run, in the same transaction. Who pays, in that transaction too, is [`Store::bill`]'s.
 	pub async fn record<S: ReviewSource>(&self, source: &S, target: &Target, job: Option<i64>) -> eyre::Result<Recorded> {
 		let known = self.store.known(target.id).await?;
-		let (payers, mut meter) = match self.store.walk_prices(self.tokens).await? {
-			Ok(prices) => {
-				let bill = self.store.bill(target.id, job, source.ad_hoc(), (self.now)(), self.tokens, &prices).await?;
-				(bill.payers, Meter::new(prices, bill.allowance))
-			}
-			Err(_) => (Vec::new(), Meter::shut()), // Maps is closed for it: this run walks nothing, so charges no one
-		};
+		let bill = self.store.bill(target.id, job, source.ad_hoc(), (self.now)(), self.walks).await?;
+		let (payers, mut meter) = (bill.payers, Meter::new(bill.allowance));
 		let run = self.store.start_run(target.id, source.ad_hoc(), (self.now)()).await?;
 		let mut summary = RunSummary {
 			target: target.id.0,

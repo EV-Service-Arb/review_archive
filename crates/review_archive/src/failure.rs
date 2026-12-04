@@ -233,28 +233,18 @@ pub enum GbpError {
 #[wrap_err]
 #[derive(Debug, miette::Diagnostic, thiserror::Error)]
 pub enum PlacesError {
-	/// It refused a request.
+	/// It refused the key the conductor handed: answered as Google said it, for the conductor to
+	/// read (`sa_core::prices::KeyRefused`).
 	#[leaf]
 	#[error("Places API, {asked}: {status}: {body}")]
-	#[diagnostic(
-		code(review_archive::places::api),
-		help("the conductor asked on a key Places refused: its Google accounts' Places keys, and the Places API (New) on their projects")
-	)]
-	Api {
+	#[diagnostic(code(review_archive::places::refused), help("the conductor reads it: a spent key it replaces, any other refusal it tells the caller"))]
+	Refused {
 		/// What was asked of it.
 		asked: String,
 		/// Its status.
 		status: u16,
 		/// What it said.
 		body: String,
-	},
-	/// Every key is sitting out.
-	#[leaf]
-	#[error("every Places key is spent: {}", .spent.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
-	#[diagnostic(code(review_archive::places::exhausted), help("wait for the soonest reset of the conductor's Places keys"))]
-	Exhausted {
-		/// Why each key sits out.
-		spent: Vec<sa_places::Spent>,
 	},
 	/// The request itself failed.
 	#[foreign]
@@ -265,14 +255,6 @@ pub enum PlacesError {
 	#[error("decoding a Places answer")]
 	#[diagnostic(code(review_archive::places::decode))]
 	Decode(serde_json::Error),
-	/// The conductor's queries cache, where every Places answer is kept.
-	#[leaf]
-	#[error("the queries cache: {why}")]
-	#[diagnostic(code(review_archive::places::queries_cache), help("`queries_cache` in the config names the conductor's `<origin>/api/queries_cache`"))]
-	QueriesCache {
-		/// What it said, or why it did not answer.
-		why: String,
-	},
 }
 
 /// Whether a failed Chromium start says the host was too slow rather than the setup broken:
@@ -290,24 +272,6 @@ pub(crate) fn launch_is_transient(source: &playwright_rs::Error) -> bool {
 		Error::ProtocolError(message) => message.contains("Timeout ") && message.contains("ms exceeded"),
 		// the rest of a launch's failures are permanent; `non_exhaustive` needs the arm anyway
 		_ => false,
-	}
-}
-
-/// A place resolution's failure: the caller's mistake is [`Rejected::Invalid`], the rest [`PlacesError`].
-#[cfg(feature = "store")]
-pub(crate) fn places_error(e: sa_places::Error) -> eyre::Report {
-	match e {
-		sa_places::Error::Invalid(why) => Rejected::invalid(why).into(),
-		sa_places::Error::Api { asked, status, body } => PlacesError::new_api(asked, status, body).into(),
-		sa_places::Error::Http(e) => PlacesError::from(e).into(),
-		sa_places::Error::Exhausted(spent) => PlacesError::new_exhausted(spent).into(),
-		sa_places::Error::Decode(e) => PlacesError::from(e).into(),
-		sa_places::Error::QueriesCache(why) => PlacesError::new_queries_cache(why).into(),
-		e @ sa_places::Error::Unbought => Rejected::Busy(e.to_string()).into(),
-		sa_places::Error::Unpaid(why) => Rejected::Busy(why).into(),
-		e @ (sa_places::Error::OwnKey { .. } | sa_places::Error::Purse(_) | sa_places::Error::Rank(_)) => {
-			unreachable!("the conductor buys: no key, purse nor rank of the archive's to fail; got {e}")
-		}
 	}
 }
 

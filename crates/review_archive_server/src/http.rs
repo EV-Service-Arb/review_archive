@@ -16,7 +16,7 @@ use std::{
 };
 
 use axum::{
-	Json, Router,
+	Extension, Json, Router,
 	extract::{FromRequestParts, State},
 	http::{Method, StatusCode, header, request::Parts},
 	middleware,
@@ -31,7 +31,11 @@ use ev_lib::{
 	},
 	views::Views,
 };
-use review_archive::{Archive, Rejected, store::export::Destination};
+use review_archive::{
+	Archive, PlacesError, Rejected,
+	places::{Asked, Tally},
+	store::export::Destination,
+};
 use review_archive_core::{
 	ReviewId, TargetId,
 	dto::{
@@ -44,7 +48,7 @@ use review_archive_core::{
 use sa_auth::{Conductor, Denied, User, Verifier};
 use sa_core::{
 	feeds,
-	prices::{Spends, WalkStep},
+	prices::{Buys, Item, KEY_HEADER, PlacesRequest, Quoted, SPENT_HEADER, Spends, WalkStep},
 };
 use serde::{Deserialize, Serialize};
 use smart_default::SmartDefault;
@@ -53,7 +57,7 @@ use tower_http::services::ServeDir;
 use v_utils::{Timeframe, macros::SettingsNested};
 
 use crate::{
-	auth::{Caller, Dev, Vouched},
+	auth::{Caller, Dev},
 	worker::Signals,
 };
 
@@ -130,7 +134,8 @@ pub fn router(state: AppState, mfe: Option<&Path>, dev: Option<Dev>) -> Router {
 				false => route,
 			})
 		})
-		.layer(GlobalConcurrencyLimitLayer::new(state.cfg.max_concurrent));
+		.layer(GlobalConcurrencyLimitLayer::new(state.cfg.max_concurrent))
+		.layer(middleware::from_fn(tally));
 	let doc = document();
 	// the probes answer whatever load the API is under
 	let mut app = Router::new()
@@ -192,6 +197,8 @@ pub enum Code {
 	Unclaimable,
 	/// Past `http.request_timeout`.
 	TimedOut,
+	/// Google refused the key the conductor handed (`sa_core::prices::KeyRefused`).
+	PlacesRefused,
 	Internal,
 }
 
@@ -297,6 +304,7 @@ impl ErrorCode for Code {
 			Self::Unauthenticated => StatusCode::UNAUTHORIZED,
 			Self::Forbidden | Self::Unclaimable => StatusCode::FORBIDDEN,
 			Self::TimedOut => StatusCode::REQUEST_TIMEOUT,
+			Self::PlacesRefused => StatusCode::BAD_GATEWAY,
 			Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
 		}
 	}
@@ -314,6 +322,9 @@ impl From<Denied> for Code {
 impl Refuses<eyre::Report> for Code {
 	/// The caller's mistakes with the reason; anything else reported, its details kept in the log.
 	fn refusal(e: eyre::Report) -> Refusal<Self> {
+		if let Some(PlacesError::Refused { asked, status, .. }) = e.downcast_ref::<PlacesError>() {
+			return Refusal::new(Self::PlacesRefused, format!("Places refused {asked}: {status}"));
+		}
 		match e.downcast_ref::<Rejected>() {
 			Some(Rejected::NotFound(m)) => Refusal::new(Self::NotFound, m.clone()),
 			Some(Rejected::Invalid(m)) => Refusal::new(Self::Invalid, m.clone()),
@@ -510,9 +521,10 @@ async fn list_targets(State(s): State<AppState>) -> ApiResult<Json<Vec<TargetDto
 	Ok(Json(s.archive.targets().await?.into_iter().map(TargetDto::from).collect()))
 }
 
-/// Watches a place: a place id, or a Maps URL, resolved through Places, the caller paying.
-async fn add_target(State(s): State<AppState>, Vouched(assertion): Vouched, Body(req): Body<NewTarget>) -> ApiResult<Created<TargetDto>> {
-	Ok(Created(s.archive.add_target(&req, &assertion).await?.target.into()))
+/// Watches a place: a place id, or a Maps URL, resolved through Places on the key the conductor hands, the caller paying.
+async fn add_target(State(s): State<AppState>, buys: Buys<Lookup>, Extension(tally): Extension<Tally>, Body(req): Body<NewTarget>) -> ApiResult<Created<TargetDto>> {
+	let asked = Asked { key: buys.key(), tally: &tally };
+	Ok(Created(s.archive.add_target(&req, asked).await?.target.into()))
 }
 
 /// A target with its last run, what is archived, and the next scheduled scan.
@@ -560,10 +572,16 @@ async fn scan_target(State(s): State<AppState>, Ids(Id { id }): Ids<Id>) -> ApiR
 /// so nothing is lost. `max_reviews` and the number of `review_ids` are at most
 /// `max_reviews_initial`. With `wait`, answers the finished job if it finishes by then; else
 /// the job's id, to poll. Past the queue's `max_queued_jobs`, 429.
-async fn capture_place(State(s): State<AppState>, Vouched(assertion): Vouched, Params(q): Params<WaitQuery>, Body(req): Body<CaptureRequest>) -> ApiResult<Captured> {
+async fn capture_place(
+	State(s): State<AppState>,
+	buys: Buys<Lookup>,
+	Extension(tally): Extension<Tally>,
+	Params(q): Params<WaitQuery>,
+	Body(req): Body<CaptureRequest>,
+) -> ApiResult<Captured> {
 	// subscribed before queueing, so the job cannot end unseen in between
 	let mut finished = s.signals.job_finished.subscribe();
-	let job_id = s.archive.enqueue_capture(&req, &assertion).await?;
+	let job_id = s.archive.enqueue_capture(&req, Asked { key: buys.key(), tally: &tally }).await?;
 	s.signals.job_queued.notify_one();
 	let deadline = tokio::time::Instant::now() + Duration::from_secs(q.wait.unwrap_or(0)).min(s.cfg.max_wait.duration());
 	loop {
@@ -710,8 +728,49 @@ async fn patch_track(State(s): State<AppState>, Caller(m): Caller, Ids(Track { g
 
 /// Asks Google about a tracked place again: its id, name and address become what Google gives now,
 /// the member paying as their GMB's gmail.
-async fn relink_track(State(s): State<AppState>, Caller(m): Caller, Vouched(assertion): Vouched, Ids(Track { gmb, target }): Ids<Track>) -> ApiResult<Json<TargetDto>> {
-	Ok(Json(s.archive.relink(m, gmb, TargetId(target), &assertion).await?))
+async fn relink_track(
+	State(s): State<AppState>,
+	Caller(m): Caller,
+	buys: Buys<Relink>,
+	Extension(tally): Extension<Tally>,
+	Ids(Track { gmb, target }): Ids<Track>,
+) -> ApiResult<Json<TargetDto>> {
+	Ok(Json(s.archive.relink(m, gmb, TargetId(target), Asked { key: buys.key(), tally: &tally }).await?))
+}
+
+/// A place resolved from what a person pastes: one search, or one details, at most.
+struct Lookup;
+impl Quoted for Lookup {
+	fn quote() -> Vec<(Item, i64)> {
+		vec![(PlacesRequest::Search.into(), 1), (PlacesRequest::Details.into(), 1)]
+	}
+}
+
+/// A tracked place asked about again: one details.
+struct Relink;
+impl Quoted for Relink {
+	fn quote() -> Vec<(Item, i64)> {
+		vec![(PlacesRequest::Details.into(), 1)]
+	}
+}
+
+/// What a call bought on the key the conductor handed it, told back (`SPENT_HEADER`), success or
+/// refusal; Google refusing that key answered as `KeyRefused`, Google's own status and body.
+async fn tally(mut req: axum::extract::Request, next: middleware::Next) -> Response {
+	let handed = req.headers().contains_key(KEY_HEADER);
+	let tally = Tally::default();
+	req.extensions_mut().insert(tally.clone());
+	let mut res = next.run(req).await;
+	if !handed {
+		return res;
+	}
+	if let Some(refused) = tally.refused() {
+		res = (StatusCode::BAD_GATEWAY, Json(refused)).into_response();
+	}
+	let bought = serde_json::to_string(&tally.bought()).expect("units serialize");
+	res.headers_mut()
+		.insert(SPENT_HEADER, header::HeaderValue::from_str(&bought).expect("JSON of item names and numbers is ASCII"));
+	res
 }
 
 /// Queues a scan of a tracked place, on top of its schedule; the member who asks pays for it in tokens.

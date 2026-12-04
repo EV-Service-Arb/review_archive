@@ -1,9 +1,10 @@
 //! The locations overview as the kit draws it: a card per place.
 
 use dioxus::{prelude::*, web::WebEventExt};
-use ev_lib::uikit_dioxus::{Badge, Button, ButtonVariant, Card, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Size, Spinner, Switch, Tone, button_classes};
+use ev_lib::uikit_dioxus::{
+	Badge, Button, ButtonVariant, Card, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Size, Spinner, Switch, Tone, Tooltip, TooltipContent, button_classes,
+};
 use review_archive_client::dto::{LocationSummary, OnGoogle, RunStatus, ScanState, TrackPatch};
-use sa_ui::TokenCost;
 
 use crate::{
 	Gmb, Route, act, ago,
@@ -135,11 +136,6 @@ pub fn LocationCard(gmb: Gmb, all: bool, loc: LocationSummary, to: Route) -> Ele
 							span { title: "not scanned: every member tracking it is out of tokens", "out of tokens" }
 						}
 					}
-					if loc.scan_cost.is_none() {
-						Badge { tone: Tone::Warn,
-							span { title: "not scanned: walks are not priced, or cost more than the hour allows; ↻ says which", "no walks" }
-						}
-					}
 				}
 				div { class: "mt-auto flex items-center gap-2 border-t border-border pt-3 pr-28 text-[11px] text-ink-soft",
 					span { class: "flex items-center gap-2",
@@ -168,10 +164,7 @@ pub fn LocationCard(gmb: Gmb, all: bool, loc: LocationSummary, to: Route) -> Ele
 							span { title: "scan now, on top of the schedule", "↻" }
 						}
 					};
-					match loc.scan_cost {
-						Some(tokens) => rsx! { TokenCost { tokens, {scan} } },
-						None => scan,
-					}
+					rsx! { ScanCost { steps: loc.scan_steps, {scan} } }
 				}
 			}
 			label { class: "inline-flex h-8 cursor-pointer items-center rounded-[var(--control-radius)] px-1.5 transition-all hover:bg-hover has-disabled:cursor-not-allowed has-disabled:hover:bg-transparent", // ↻'s hover, and a click on it toggles
@@ -207,6 +200,35 @@ pub fn LocationCard(gmb: Gmb, all: bool, loc: LocationSummary, to: Route) -> Ele
 				}
 			}
 		}
+		}
+	}
+}
+
+/// What a scan of `steps` is expected to take, shown on hover over it: in the host's tokens when it
+/// gives its walk prices (a first screen, then scrolls), else in steps.
+#[component]
+fn ScanCost(steps: i64, children: Element) -> Element {
+	let mut open = use_signal(|| false);
+	let cost = match &crate::host().walk_prices {
+		Some(p) => {
+			let price = |item: &str| *p.get(item).unwrap_or_else(|| panic!("walk-prices names {item}"));
+			let tokens = price("walk.open") + price("walk.reviews") + price("walk.sort") + (steps - 3).max(0) * price("walk.step");
+			format!("≈ {tokens} tokens")
+		}
+		None => format!("≈ {steps} steps"),
+	};
+	// not uikit's TooltipTrigger: it is a button, and the action under it is one too
+	rsx! {
+		Tooltip { open: open(),
+			span {
+				class: "inline-flex",
+				onmouseenter: move |_| open.set(true),
+				onmouseleave: move |_| open.set(false),
+				onfocusin: move |_| open.set(true),
+				onfocusout: move |_| open.set(false),
+				{children}
+			}
+			TooltipContent { "{cost}" }
 		}
 	}
 }

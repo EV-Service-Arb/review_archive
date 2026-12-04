@@ -15,7 +15,8 @@ mod layouts;
 mod members;
 mod mirror;
 pub mod people;
-mod tokens;
+mod places;
+mod walks;
 mod webhooks;
 
 use std::{
@@ -34,15 +35,15 @@ use review_archive_core::{
 	fmt_ts, parse_interval,
 	reconcile::Plan,
 	schedule::{Breaker, LastRun, Schedule},
-	tokens::{Meter, WalkStep},
+	walks::{Meter, WalkStep},
 };
 use sa_core::prices::Item;
 use sqlx::{
 	FromRow, SqliteConnection, Transaction,
 	sqlite::{Sqlite, SqliteConnectOptions, SqliteJournalMode},
 };
-pub use tokens::{Bill, Rail};
 use v_utils::Timeframe;
+pub use walks::{Bill, Rail};
 pub use webhooks::Delivery;
 
 /// Every column a [`ReviewDto`] needs, the first capture that is not corrupted (else the first) joined in; filter with `WHERE`.
@@ -52,7 +53,7 @@ const REVIEW_SELECT: &str = "SELECT r.id, r.target_id, r.source_review_id, r.aut
  FROM reviews r
  LEFT JOIN captures c ON c.id = (SELECT id FROM captures WHERE review_id = r.id ORDER BY corrupted IS 1, id LIMIT 1)";
 
-const RUN_COLUMNS: &str = "id, target_id, started_at, finished_at, status, error, n_seen, n_new, n_changed, n_gone, tokens";
+const RUN_COLUMNS: &str = "id, target_id, started_at, finished_at, status, error, n_seen, n_new, n_changed, n_gone, walked";
 
 /// The archive's database.
 #[derive(Clone, Debug)]
@@ -226,7 +227,7 @@ impl Store {
 	}
 
 	/// Points a target at the place Google now knows it as.
-	pub async fn relink(&self, target: TargetId, place: &sa_places::Place) -> eyre::Result<()> {
+	pub async fn relink(&self, target: TargetId, place: &crate::places::Place) -> eyre::Result<()> {
 		let done = sqlx::query("UPDATE targets SET place_id = ?, name = ?, address = ? WHERE id = ?")
 			.bind(&place.place_id)
 			.bind(&place.name)
@@ -949,7 +950,7 @@ struct RunRow {
 	n_new: i64,
 	n_changed: i64,
 	n_gone: i64,
-	tokens: i64,
+	walked: i64,
 }
 
 impl TryFrom<RunRow> for RunDto {
@@ -969,7 +970,7 @@ impl TryFrom<RunRow> for RunDto {
 				changed: sat_u32(r.n_changed),
 				gone: sat_u32(r.n_gone),
 			},
-			tokens: r.tokens,
+			walked: r.walked,
 		})
 	}
 }
@@ -1165,7 +1166,7 @@ async fn finish(tx: &mut SqliteConnection, end: RunEnd<'_>, counts: Counts, seen
 		.fetch_one(&mut *tx)
 		.await
 		.wrap_err("reading the run's end")?;
-	sqlx::query("UPDATE runs SET finished_at = ?, status = ?, error = ?, n_seen = ?, n_new = ?, n_changed = ?, n_gone = ?, tokens = ?, steps = NULL WHERE id = ?")
+	sqlx::query("UPDATE runs SET finished_at = ?, status = ?, error = ?, n_seen = ?, n_new = ?, n_changed = ?, n_gone = ?, walked = ?, steps = NULL WHERE id = ?")
 		.bind(fmt_ts(now))
 		.bind(end.status.as_ref())
 		.bind(end.error)

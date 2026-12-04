@@ -4,7 +4,7 @@
 use std::{net::SocketAddr, path::PathBuf};
 
 use review_archive::config::{BrowserConfig, Defaults, WebhookConfig};
-use review_archive_core::{schedule::Schedule, tokens::Tokens};
+use review_archive_core::{schedule::Schedule, walks::Walks};
 use review_archive_server::{http::HttpConfig, worker::WorkerConfig};
 use smart_default::SmartDefault;
 use v_utils::macros::{ConfigJsonSchema, MyConfigPrimitives, Settings};
@@ -29,7 +29,7 @@ pub struct AppConfig {
 	pub schedule: Schedule,
 	#[serde(default)]
 	#[settings(flatten)]
-	pub tokens: Tokens,
+	pub walks: Walks,
 	#[serde(default)]
 	#[settings(flatten)]
 	pub webhooks: WebhookConfig,
@@ -39,10 +39,9 @@ pub struct AppConfig {
 	#[serde(default)]
 	#[settings(flatten)]
 	pub http: HttpConfig,
-	/// The conductor's queries cache, `<origin>/api/queries_cache`, where every Places answer is
-	/// kept for everyone and bought for the caller; in the cluster, the contract's `consumes` sets
-	/// it. None: a place is added by its id alone.
-	pub queries_cache: Option<String>,
+	/// Places, `…/v1/places`: Google's, or a stand-in's. Asked only on a key the conductor hands a call.
+	#[default(review_archive::config::PLACES_API.to_owned())]
+	pub places_api: String,
 }
 
 impl AppConfig {
@@ -54,6 +53,7 @@ impl AppConfig {
 			cfg.defaults.interval,
 			cfg.schedule.min_interval
 		);
+		cfg.walks.check().map_err(|e| eyre::eyre!(e))?;
 		Ok(cfg)
 	}
 
@@ -64,10 +64,10 @@ impl AppConfig {
 			browser: self.browser.clone(),
 			defaults: self.defaults.clone(),
 			schedule: self.schedule.clone(),
-			tokens: self.tokens.clone(),
+			walks: self.walks.clone(),
 			webhooks: self.webhooks.clone(),
 			secrets,
-			queries_cache: self.queries_cache.clone(),
+			places_api: self.places_api.clone(),
 		}
 	}
 }

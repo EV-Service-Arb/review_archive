@@ -3,13 +3,16 @@
 
 use std::path::PathBuf;
 
-use review_archive_core::{Known, check_lang, schedule::Schedule, tokens::Tokens};
+use review_archive_core::{Known, check_lang, schedule::Schedule, walks::Walks};
 use serde::{Deserialize, Serialize};
 use smart_default::SmartDefault;
 use v_utils::Timeframe;
 
+/// Google's Places API (New).
+pub const PLACES_API: &str = "https://places.googleapis.com/v1/places";
+
 /// Everything [`Archive::open`](crate::Archive::open) needs.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, SmartDefault)]
 pub struct Config {
 	/// The archive's home: `review_archive.db`, `blobs/`, and the browser profile unless
 	/// [`BrowserConfig::profile_dirs`] says otherwise. `None`: no store, only
@@ -21,15 +24,15 @@ pub struct Config {
 	pub defaults: Defaults,
 	/// How targets are paced.
 	pub schedule: Schedule,
-	/// What members' scans may spend.
-	pub tokens: Tokens,
+	/// How many steps walks may take.
+	pub walks: Walks,
 	/// Where webhooks may point.
 	pub webhooks: WebhookConfig,
 	/// API keys and tokens.
 	pub secrets: Secrets,
-	/// The conductor's queries cache, `<origin>/api/queries_cache`, where every Places answer is
-	/// kept for everyone and bought for the person a request is for: asking Places needs it.
-	pub queries_cache: Option<String>,
+	/// Places, `…/v1/places`: Google's, or a stand-in's. Asked only on a key the conductor hands a call.
+	#[default(PLACES_API.to_owned())]
+	pub places_api: String,
 }
 
 impl Config {

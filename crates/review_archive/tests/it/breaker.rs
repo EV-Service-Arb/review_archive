@@ -6,12 +6,12 @@ use jiff::{SignedDuration, Timestamp};
 use review_archive::{
 	Archive, Rejected, SessionError,
 	config::Config,
-	core::{Coverage, Known, Scan, Target, TargetId, dto::NewTarget, tokens::Meter},
+	core::{Coverage, Known, Scan, Target, TargetId, dto::NewTarget, walks::Meter},
 	sources::ReviewSource,
 };
 
-#[path = "../support/priced.rs"]
-mod priced;
+#[path = "../support/conductor.rs"]
+mod conductor;
 
 /// Google's "unusual traffic" page.
 struct Blocked;
@@ -49,7 +49,7 @@ async fn open(dir: &Path) -> Archive {
 	})
 	.await
 	.unwrap();
-	archive.apply_snapshot(&priced::snapshot()).await.unwrap();
+	archive.apply_snapshot(&conductor::snapshot()).await.unwrap();
 	archive
 }
 
@@ -69,14 +69,14 @@ async fn a_block_pauses_every_maps_target_until_one_probe() {
 			place: Some(format!("ChIJbreakertest{i:0>12}")),
 			..Default::default()
 		};
-		targets.push(archive.add_target(&t, "").await.unwrap().target);
+		targets.push(archive.add_target(&t, conductor::unhanded()).await.unwrap().target);
 	}
 	let gbp = NewTarget {
 		place: Some("ChIJbreakertestgbp000000".into()),
 		gbp: Some("1/2".into()),
 		..Default::default()
 	};
-	let gbp = archive.add_target(&gbp, "").await.unwrap().target;
+	let gbp = archive.add_target(&gbp, conductor::unhanded()).await.unwrap().target;
 	let blocked = &targets[0];
 
 	let failed = archive.record(&Blocked, blocked).await.unwrap();
@@ -109,14 +109,14 @@ async fn a_scan_asked_for_probes_a_paused_maps() {
 	};
 	config.schedule.job_probe_gap = "1s".into();
 	let archive = Archive::open(config).await.unwrap();
-	archive.apply_snapshot(&priced::snapshot()).await.unwrap();
+	archive.apply_snapshot(&conductor::snapshot()).await.unwrap();
 	let mut targets = Vec::new();
 	for i in 0..4 {
 		let t = NewTarget {
 			place: Some(format!("ChIJbreakerasked{i:0>12}")),
 			..Default::default()
 		};
-		targets.push(archive.add_target(&t, "").await.unwrap().target);
+		targets.push(archive.add_target(&t, conductor::unhanded()).await.unwrap().target);
 	}
 	let gap = std::time::Duration::from_millis(1100);
 

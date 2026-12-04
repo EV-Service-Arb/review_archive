@@ -274,7 +274,7 @@ impl Client {
 		Ok(res.json().await?)
 	}
 
-	/// Watches a place: a place id, or a Maps URL, resolved through Places, the caller paying.
+	/// Watches a place: a place id, or a Maps URL, resolved through Places on the key the conductor hands, the caller paying.
 	///
 	/// `POST /targets`
 	pub async fn add_target(&self, body: &review_archive_core::dto::NewTarget) -> Result<review_archive_core::dto::TargetDto, Error> {

@@ -62,6 +62,9 @@ struct Host {
 	grafana: Option<String>,
 	/// The tab's `?grafana=` choice, else the host's `ui` attribute.
 	ui: Ui,
+	/// What the host charges a walk's steps, in tokens, by item (`walk.open`, …): a scan's cost
+	/// is shown in them; without, in steps.
+	walk_prices: Option<std::collections::BTreeMap<String, i64>>,
 }
 
 /// The entry module's URL: every file of the bundle sits next to it.
@@ -113,6 +116,7 @@ fn mount(el: web_sys::Element) {
 		Some(Ui::Grafana) => &["api", "sign-in", "csrf-cookie", "base", "ui", "grafana"][..],
 		_ => &["api", "sign-in", "csrf-cookie", "base", "ui"],
 	};
+	let walk_prices = attr("walk-prices").map(|p| serde_json::from_str(&p).unwrap_or_else(|e| panic!("walk-prices=\"{p}\": a host gives {{\"walk.<step>\": tokens}}: {e}")));
 	let host = match (attr("api"), attr("sign-in"), attr("csrf-cookie"), attr("base"), default, ui, attr("grafana")) {
 		(Some(api), Some(sign_in), Some(csrf_cookie), Some(base), Some(_), Some(ui), grafana) if grafana.is_some() || ui == Ui::Legacy => Ok(Host {
 			api,
@@ -121,6 +125,7 @@ fn mount(el: web_sys::Element) {
 			base,
 			grafana,
 			ui,
+			walk_prices,
 		}),
 		_ => Err(required.iter().copied().filter(|a| !el.has_attribute(a)).collect()),
 	};

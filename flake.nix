@@ -350,11 +350,7 @@
         } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux containerStd.packages;
 
         # Linux-only: the image carries Chromium, which nixpkgs does not build for Darwin.
-        # the conductor's queries cache, where every Places answer is kept: the config's
-        # `queries_cache`, set through the settings' environment
-        containers = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-          lib.mapAttrs (_: c: c // { contract = c.contract // { consumes.REVIEW_ARCHIVE_SERVER_QUERIES_CACHE = "conductor.queries_cache"; }; }) containerStd.containers
-        );
+        containers = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux containerStd.containers;
 
         devShells.default =
           with pkgs;

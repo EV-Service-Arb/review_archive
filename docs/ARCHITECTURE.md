@@ -13,7 +13,7 @@ crates/review_archive_core/     no I/O: no browser, database, network or clock
   src/stick.rs                  whether reviews stick: survival over those posted since their place's first scan
   src/dashboards.rs             the Grafana dashboards' uids, variables and what they post up, for the server and the page
   src/views.rs                  the dashboard's views (ev_lib `Views`): the document's `x-views`, the page's routes
-  src/tokens.rs                 the account's hourly limit, a walk's steps at the conductor's prices, and the walk's meter (what it spent, and each step done)
+  src/walks.rs                  the account's hourly limit in steps, and the walk's meter (each step done)
   src/relative_date.rs          "il y a 3 semaines" → an estimated timestamp, and its earliest bound
   src/maps/selectors.rs         every assumption about Google's markup, and the in-page scripts
   src/maps/parse.rs             cards out of HTML (tested on tests/fixtures/, insta snapshots)
@@ -30,9 +30,11 @@ crates/review_archive/          the engine (features: maps, store)
   src/store/jobs.rs             the job queue (on-demand scans and ad-hoc captures)
   src/store/events.rs           events into the outbox (hooks), the conductor's Alerts feed and its review feed, in the scan's own transaction
   src/store/members.rs          per-member state: track switches, reinstatements
-  src/store/mirror.rs           the conductor's GMBs, balances and walk prices as last told (`sa_core::gbp::Snapshot`), the tracks derived from them, the charge feed and the usage feed
+  src/store/mirror.rs           the conductor's GMBs and walk allowances as last told (`sa_core::gbp::Snapshot`), the tracks derived from them, the charge feed and the usage feed
   src/store/people.rs           people by concierge `sub`; claiming an address's rows from before
-  src/store/tokens.rs           what a member holds, who pays for a scan, the account's hourly limit
+  src/store/walks.rs            what a member may take, who pays for a scan, the account's hourly limit
+  src/store/places.rs           the Places answers bought, the latest per request
+  src/places/                   Places on the key the conductor hands a call: a place from what is pasted, asked again; the call's tally
   src/store/layouts.rs          the board dock's published layouts, per dock and band, what fresh browsers start from
   src/record.rs                 one scan of one target into the store: run row, source, blobs, reconcile, write
   src/failure.rs                the typed errors (miette codes and help), `describe`, and who a failure waits for
@@ -257,20 +259,26 @@ DELETE /me/gmbs/{gmb}/reinstatements/{review}
   points at those facts and never alters them (a GMB's new track may put a disabled target back on
   the schedule; a target whose every track is off — switched off by its member, or its GMB switched
   off or not verified at the conductor — is left off it); every member query is scoped by the member's person id in SQL.
-- **Tokens are the conductor's.** A walk's allowance is its payers' mirrored balances less its
-  charges past the conductor's cursor, and its charge is a feed row of its end transaction
-  (`kick_back` when the run failed or met a failure; the conductor owes it back). It is
-  metered at the conductor's mirrored prices (`sa_core::prices::WalkStep`) and stops at that
-  allowance and the account's hour (`tokens.per_hour`), which counts every walk. No walk
-  starts while a step has no price (so none before the first snapshot) or a first screen
-  costs more than the hour: Maps is closed, and says which. A tracked place whose members are out of
-  tokens is not walked; a GMB the conductor switched off, or not verified, pays for nothing. A scan a member asks for is theirs alone to pay; the operator's jobs
+- **Tokens, prices and keys are the conductor's; the archive counts steps.** A walk's allowance is
+  its payers' mirrored allowances, in steps (`sa_core::gbp::Allowance`), less the steps of its
+  charges past the conductor's cursor, and its charge is a feed row of its end transaction naming
+  what it did (`kick_back` when the run failed or met a failure; the conductor owes it back),
+  which the conductor prices. It stops at that allowance and the account's hour
+  (`walks.steps_per_hour`), which counts every walk. A tracked place whose members are out of
+  steps is not walked; a GMB the conductor switched off, or not verified, pays for nothing. A scan a member asks for is theirs alone to pay; the operator's jobs
   and ad-hoc looks are no one's. Every run, whoever pays and failed or not, also puts what its
   walk did into the usage feed (`GET /api/conductor/usage`, `sa_core::usage`): a row per
   `walk.*` step it did, its count, from the same meter. The steps are kept on the open run every
   10 s; a run a restart cut off is counted from them when the next start fails it. Rows are
   written once, as the run ends, and never change. The archive never calls
   the conductor: the conductor reads the feeds and pushes the snapshot, under a Conductor assertion.
+- **Places only on a key handed per call.** An operation that asks Places states what it buys at
+  most (`x-quote`, `sa_core::prices::Buys`); the conductor hands the key for that one call
+  (`x-sa-places-key`), never kept or logged, and the answer says what was bought on it
+  (`x-sa-spent`), Google's refusal of it answered as Google said it (`502 places_refused`). Every
+  answer bought is kept here (`places_answers`): details for good, a search a day, a search's
+  hits as their details; a relink asks afresh. No key handed: a place id is taken unasked, and
+  anything that would ask Places is refused.
 - **Events are an outbox.** `review.new/changed/gone/reappeared` and `run.failed` are written
   to `webhook_deliveries` in the same transaction as what they report, a row per hook, and
   delivered from there, retried

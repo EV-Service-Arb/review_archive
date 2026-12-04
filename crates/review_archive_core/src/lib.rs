@@ -39,8 +39,8 @@ pub mod reconcile;
 pub mod relative_date;
 pub mod schedule;
 pub mod stick;
-pub mod tokens;
 pub mod views;
+pub mod walks;
 
 use std::{collections::HashMap, fmt, str::FromStr};
 

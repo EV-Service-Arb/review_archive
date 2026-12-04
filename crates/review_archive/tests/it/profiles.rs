@@ -7,13 +7,13 @@ use review_archive::{
 	Archive, Remedy, SessionError,
 	browser::Browser,
 	config::{BrowserConfig, Config},
-	core::{Known, Scan, Target, dto::NewTarget, tokens::Meter},
+	core::{Known, Scan, Target, dto::NewTarget, walks::Meter},
 	remedy,
 	sources::ReviewSource,
 };
 
-#[path = "../support/priced.rs"]
-mod priced;
+#[path = "../support/conductor.rs"]
+mod conductor;
 
 /// Maps' "Sign in" corner.
 struct SignedOut;
@@ -35,7 +35,7 @@ async fn open(dir: &Path) -> Archive {
 	};
 	config.browser.profile_dirs = profiles(dir).into();
 	let archive = Archive::open(config).await.unwrap();
-	archive.apply_snapshot(&priced::snapshot()).await.unwrap();
+	archive.apply_snapshot(&conductor::snapshot()).await.unwrap();
 	archive
 }
 
@@ -44,7 +44,7 @@ async fn target(archive: &Archive) -> Target {
 		place: Some("ChIJprofilestest000000000".into()),
 		..Default::default()
 	};
-	archive.add_target(&t, "").await.unwrap().target
+	archive.add_target(&t, conductor::unhanded()).await.unwrap().target
 }
 
 /// The profile `archive` scans on: the one whose lock it takes.

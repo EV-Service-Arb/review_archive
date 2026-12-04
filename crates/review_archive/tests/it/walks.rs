@@ -1,7 +1,7 @@
-//! Members pay for the walks of the places they track: what they hold is the conductor's
-//! balance less the charges the feed holds past its cursor, a walk's charge goes into the feed
-//! with the run's end, and no walk for a place whose trackers are out of tokens, nor past the
-//! account's hourly limit.
+//! Members pay for the walks of the places they track: what they may take is the conductor's
+//! allowance in steps less the steps of the charges the feed holds past its cursor, a walk's
+//! charge goes into the feed with the run's end, and no walk for a place whose trackers are out
+//! of steps, nor past the account's hourly limit.
 
 use std::{cell::RefCell, path::Path, sync::Mutex, time::Duration};
 
@@ -11,9 +11,9 @@ use review_archive::{
 	config::Config,
 	core::{
 		Coverage, Known, PersonId, Rejected, Scan, Target, TargetId, Warning,
-		dto::{Charge, Country, LocationSummary, Managed, NewTarget, OnGoogle, ScanState, Snapshot},
+		dto::{Allowance, Charge, Country, LocationSummary, Managed, NewTarget, OnGoogle, ScanState, Snapshot},
 		fmt_ts,
-		tokens::{Meter, Tokens, WalkStep},
+		walks::{FIRST_SCREEN, Meter, WalkStep, Walks},
 	},
 	record::Recorder,
 	sources::ReviewSource,
@@ -27,13 +27,13 @@ use sa_core::prices::{Item, Spender};
 use tokio::sync::Notify;
 use uuid::Uuid;
 
-#[path = "../support/priced.rs"]
-mod priced;
+#[path = "../support/conductor.rs"]
+mod conductor;
 
 /// Past the walk's step checkpoint, with room for its write.
 const PAST_A_CHECKPOINT: Duration = Duration::from_secs(12);
 
-/// A walk that costs `.0` tokens: that many scrolls, at [`priced::snapshot`]'s prices.
+/// A walk of `.0` steps: that many scrolls.
 struct Spends(i64);
 
 fn scrolls(meter: &mut Meter, n: i64) {
@@ -51,7 +51,7 @@ impl ReviewSource for Fails {
 	}
 }
 
-/// A walk that costs `.0` tokens and falls short as `.1` says.
+/// A walk of `.0` steps that falls short as `.1` says.
 struct Warns(i64, Warning);
 
 impl ReviewSource for Warns {
@@ -62,7 +62,7 @@ impl ReviewSource for Warns {
 	}
 }
 
-/// A walk that costs `.0` tokens, then breaks.
+/// A walk of `.0` steps, then breaks.
 struct BreaksAfter(i64);
 
 impl ReviewSource for BreaksAfter {
@@ -136,7 +136,7 @@ fn recorder<'a>(archive: &'a Archive, blobs: &'a BlobStore) -> Recorder<'a> {
 		blobs,
 		now: Timestamp::now,
 		schedule: Box::leak(Box::default()),
-		tokens: Box::leak(Box::default()),
+		walks: Box::leak(Box::default()),
 	}
 }
 
@@ -172,7 +172,7 @@ async fn target(archive: &Archive, place: &str) -> Target {
 		place: Some(place.to_owned()),
 		..Default::default()
 	};
-	archive.add_target(&t, "").await.unwrap().target
+	archive.add_target(&t, conductor::unhanded()).await.unwrap().target
 }
 
 /// The concierge `sub` of the member named `name`, 16 bytes at most.
@@ -202,7 +202,7 @@ struct Conductor(RefCell<Snapshot>);
 
 impl Conductor {
 	fn new() -> Self {
-		Self(RefCell::new(priced::snapshot()))
+		Self(RefCell::new(conductor::snapshot()))
 	}
 
 	async fn push(&self, archive: &Archive) {
@@ -250,12 +250,16 @@ impl Conductor {
 		self.push(archive).await;
 	}
 
-	/// `sub` holds `n`: the conductor has charged everything the feed holds so far.
+	/// `sub` may take `n` steps: the conductor has charged everything the feed holds so far.
 	async fn set(&self, archive: &Archive, sub: &str, n: i64) {
+		self.allow(archive, sub, Allowance::Steps(n)).await;
+	}
+
+	async fn allow(&self, archive: &Archive, sub: &str, a: Allowance) {
 		let through = archive.charges(0, 500).await.unwrap().next;
 		{
 			let mut snap = self.0.borrow_mut();
-			snap.balances.insert(owner(sub), n);
+			snap.allowances.insert(owner(sub), a);
 			snap.charges_through = through;
 		}
 		self.push(archive).await;
@@ -263,7 +267,11 @@ impl Conductor {
 }
 
 async fn holds(archive: &Archive, sub: &str) -> i64 {
-	archive.store().unwrap().holdings(&[owner(sub).to_string()]).await.unwrap()
+	archive.store().unwrap().holdings(&[owner(sub).to_string()]).await.unwrap().expect("a bounded allowance")
+}
+
+fn steps(c: &Charge) -> i64 {
+	c.used.values().sum()
 }
 
 async fn feed(archive: &Archive) -> Vec<Charge> {
@@ -284,12 +292,12 @@ async fn trackers_split_a_walk_within_their_balances() {
 	conductor.set(&archive, "rich", 100).await;
 
 	let rec = archive.record(&Spends(20), &t).await.unwrap();
-	assert_eq!(archive.runs(t.id, &Default::default()).await.unwrap()[0].tokens, 20);
+	assert_eq!(archive.runs(t.id, &Default::default()).await.unwrap()[0].walked, 20);
 	let charged = feed(&archive).await;
 	assert_eq!(charged.len(), 1);
 	let c = &charged[0];
 	assert_eq!(
-		(c.key.as_str(), c.payers.as_slice(), c.spent, c.kick_back, c.label.as_str()),
+		(c.key.as_str(), c.payers.as_slice(), steps(c), c.kick_back, c.label.as_str()),
 		(format!("run:{}", rec.run.0).as_str(), [owner("poor"), owner("rich")].as_slice(), 20, false, t.place_id.as_str())
 	);
 	for (sub, left) in [("poor", 0), ("rich", 90)] {
@@ -360,7 +368,7 @@ async fn the_hour_closes_maps_whoever_pays() {
 	let spent = target(&archive, "ChIJtokenstest00000spent").await;
 	let waiting = target(&archive, "ChIJtokenstest0000waiting").await;
 	Conductor::new().push(&archive).await;
-	archive.record(&Spends(Tokens::default().per_hour), &spent).await.unwrap();
+	archive.record(&Spends(Walks::default().steps_per_hour), &spent).await.unwrap();
 	let now = Timestamp::now();
 	assert!(archive.due(now).await.unwrap().is_empty());
 	assert!(archive.enqueue_scan(waiting.id).await.is_err());
@@ -471,7 +479,7 @@ async fn a_failure_is_kicked_back() {
 	assert_eq!(holds(&archive, "a").await, 80, "charged all the same");
 	archive.record(&Warns(10, Warning::Limit("out of tokens".into())), &t).await.unwrap();
 	archive.record(&BreaksAfter(20), &t).await.unwrap();
-	let kicked: Vec<_> = feed(&archive).await.iter().map(|c| (c.spent, c.kick_back)).collect();
+	let kicked: Vec<_> = feed(&archive).await.iter().map(|c| (steps(c), c.kick_back)).collect();
 	assert_eq!(kicked, [(20, true), (10, false), (20, true)], "a limit is no failure");
 }
 
@@ -490,7 +498,7 @@ async fn a_purged_places_charges_stay_in_the_feed() {
 
 	archive.purge(Timestamp::now() + SignedDuration::from_hours(24 * 7)).await.unwrap();
 	assert!(archive.store().unwrap().targets().await.unwrap().is_empty());
-	assert_eq!(feed(&archive).await.iter().map(|c| c.spent).collect::<Vec<_>>(), [20]);
+	assert_eq!(feed(&archive).await.iter().map(steps).collect::<Vec<_>>(), [20]);
 	assert_eq!(holds(&archive, "a").await, 80);
 }
 
@@ -619,34 +627,24 @@ async fn a_walk_that_outlives_the_sweep_is_used_once_as_swept() {
 }
 
 #[tokio::test]
-async fn nothing_walks_unpriced_nor_past_the_hour() {
+async fn a_tracked_place_walks_on_the_conductors_allowance_only() {
 	let dir = tempfile::tempdir().unwrap();
 	let archive = open(dir.path()).await;
 	let conductor = Conductor::new();
-	let t = target(&archive, "ChIJtokenstest00unpriced").await;
+	let t = target(&archive, "ChIJtokenstest0allowance").await;
 	let m = person(archive.store().unwrap(), "m").await;
 	let now = Timestamp::now();
-	let closed = |e: eyre::Report| match e.downcast_ref::<Rejected>() {
-		Some(Rejected::Busy(why)) => why.clone(),
-		_ => panic!("{e:#}"),
-	};
-	assert!(archive.due(now).await.unwrap().is_empty(), "before the first snapshot nothing is priced");
-	assert!(closed(archive.enqueue_scan(t.id).await.unwrap_err()).contains("not priced"));
-
-	conductor.0.borrow_mut().prices.remove(&Item::Walk(WalkStep::SortRetry));
 	let g = conductor.tracks(&archive, "m", &t).await;
-	conductor.set(&archive, "m", 100).await;
-	assert!(archive.due(now).await.unwrap().is_empty());
-	assert!(closed(archive.scan_tracked(Spender::new(m), g, t.id).await.unwrap_err()).contains("\"Sort, again\" has no price"));
-	assert_eq!(card(&archive, m, t.id).await.scan_cost, None);
+	assert!(archive.due(now).await.unwrap().is_empty(), "the conductor told of no allowance: none");
+	let refused = archive.scan_tracked(Spender::new(m), g, t.id).await.unwrap_err();
+	assert!(matches!(refused.downcast_ref::<Rejected>(), Some(Rejected::Busy(_))), "{refused:#}");
+	assert_eq!(card(&archive, m, t.id).await.scan_steps, FIRST_SCREEN, "a place never walked takes its first screen");
 
-	conductor.0.borrow_mut().prices = priced::snapshot().prices;
-	conductor.push(&archive).await;
+	conductor.allow(&archive, "m", Allowance::Unbounded).await;
 	assert_eq!(archive.due(now).await.unwrap().iter().map(|t| t.id).collect::<Vec<_>>(), [t.id]);
-	assert_eq!(card(&archive, m, t.id).await.scan_cost, Some(15), "a place never walked costs its first screen");
+	archive.record(&Spends(30), &t).await.unwrap();
+	assert_eq!(steps(&feed(&archive).await[0]), 30, "every step free: told all the same, the conductor charging 0");
+	assert_eq!(card(&archive, m, t.id).await.scan_steps, 30);
 
-	conductor.0.borrow_mut().prices.insert(WalkStep::Open.into(), Tokens::default().per_hour);
-	conductor.push(&archive).await;
-	assert!(archive.due(now).await.unwrap().is_empty());
-	assert!(closed(archive.enqueue_scan(t.id).await.unwrap_err()).contains("more than tokens.per_hour"));
+	assert!(Walks { steps_per_hour: FIRST_SCREEN - 1 }.check().is_err(), "an hour too short for a first screen walks nothing");
 }

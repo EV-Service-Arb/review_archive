@@ -10,7 +10,7 @@ use review_archive_core::{
 	GbpLocation, Known, Observed, Scan, Target, Warning,
 	gbp::{FindCards, ReviewList, ReviewsPage, list_coverage, match_captures, observed},
 	maps::WalkPolicy,
-	tokens::Meter,
+	walks::Meter,
 };
 use serde::Deserialize;
 use tokio::sync::Mutex;

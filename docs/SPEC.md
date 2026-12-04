@@ -87,9 +87,9 @@ Out — do not build, even as an option:
 
 ### Place id resolution
 
-A new target's place resolves through `sa_places` (the conductor's crate, which its GMBs use too): a place id, a Google Maps URL, or a share link (`maps.app.goo.gl`, `share.google`, expanded to the Maps or Search URL behind it; a Search URL's `q` is the name). From a URL, take the id it carries
+A new target's place resolves through the archive's own Places client (`places/`): a place id, a Google Maps URL, or a share link (`maps.app.goo.gl`, `share.google`, expanded to the Maps or Search URL behind it; a Search URL's `q` is the name). From a URL, take the id it carries
 (`!1s0x…:0x…` in `data=` is the place id, re-encoded). A cid alone (`?cid=`, a Search viewer's `svid`) makes an id Places details answers with the place's own; otherwise search Places API (New)
-`places:searchText` for the URL's name, which the conductor buys for the person asking (its queries cache's buy; without `queries_cache` a place is added by its id alone). A place is never guessed: only
+`places:searchText` for the URL's name, on the key the conductor hands the call (without one a place is added by its id alone). A place is never guessed: only
 hits bearing that exact name count, and when several do, the operator adds one by its id.
 
 ## Storage
@@ -113,14 +113,14 @@ blob dir. Everything under one data dir (`/data` in the container).
   being Maps' panel edge or map rather than the card; NULL until checked (`serve` checks the
   older ones once). It is kept, its review stays `capture_pending`, and the first capture that
   is not corrupted is the one shown.
-- `runs(id, target_id, started_at, finished_at, status[ok|partial|failed], error, n_seen, n_new, n_changed, n_gone, ad_hoc, tokens)`
-  — `ad_hoc` marks the runs of ad-hoc captures; `tokens` is what its walk cost (see Tokens), a failed one's too. A run a stopped process left open is
+- `runs(id, target_id, started_at, finished_at, status[ok|partial|failed], error, n_seen, n_new, n_changed, n_gone, ad_hoc, walked)`
+  — `ad_hoc` marks the runs of ad-hoc captures; `walked` is the steps its walk took (see Tokens), a failed one's too. A run a stopped process left open is
   failed ("interrupted") on the next start of `serve`.
-- Places answers are not here: every one is kept in the conductor's queries cache (`sa_places`,
-  the config's `queries_cache`), and bought there for the person the request is for (a relink as
-  their GMB's gmail, an operator's add or capture as theirs), carrying the conductor's own
-  assertion on it: details for good, a search a day; re-linking asks afresh. The archive holds no
-  Places key and no Google account.
+- `places_answers(key, request, answer, fetched_at)`: the latest Places answer per request (its
+  method, URL, field mask and body; `key` their SHA-256), bought on the key the conductor handed
+  the call for the person it is for (a relink as their GMB's gmail, an operator's add or capture
+  as theirs): details for good, a search a day, a search's hits as their details; re-linking asks
+  afresh. The archive holds no Places key and no Google account.
 - Blobs: `<data>/blobs/<sha256[0..2]>/<sha256>.webp`, lossy (quality 80). Exif carries the provenance:
   capture time (`DateTimeOriginal`, `OffsetTimeOriginal` `+00:00`), page URL (`DocumentName`),
   target label (`ImageDescription`), source review id (`ImageUniqueID`), scanner version
@@ -147,10 +147,10 @@ deleted.
 - A failure the code knows is a warning; one it does not is a bug, reported with its trace to
   Sentry and Discord. A place's card on the dashboard shows why its last run failed (or what
   it warned of) on hover.
-- A tracked target whose members hold fewer tokens together than a walk's first screen
-  costs is held, not scanned, until a balance renews or is topped up. All walks together
-  spend `tokens.per_hour` at most in any hour; past it Maps closes until older runs leave
-  the window, like the breaker.
+- A tracked target whose members may take fewer steps together than a walk's first screen is
+  held, not scanned, until the conductor allows them more. All walks together take
+  `walks.steps_per_hour` at most in any hour; past it Maps closes until older runs leave the
+  window, like the breaker.
 - Ad-hoc captures and jobs run on the same browser but are not the target's schedule: their
   runs neither delay the next scan nor count as failures.
 - A scan whose browser profile another process holds fails with that reason and records no run.
@@ -175,7 +175,7 @@ needs) and `http.max_concurrent` are served at once; `/health` and `/openapi.jso
 
 Config: v_utils `Settings` (`--config`, else `$XDG_CONFIG_HOME/review_archive.{toml,nix,…}`;
 each key also a flag, e.g. `--schedule-min-interval`) for data dir, bind address, defaults,
-pacing (`[schedule]`, `[worker]`, `[http]`, `[webhooks]`, `[browser]`, `[tokens]` — only `per_hour`); every key has a default,
+pacing (`[schedule]`, `[worker]`, `[http]`, `[webhooks]`, `[browser]`, `[walks]` — only `steps_per_hour`), and `places_api` (Google's, or a stand-in's); every key has a default,
 `review_archive config write-defaults` lists them. Secrets only from env.
 
 ### HTTP API for other services
@@ -261,34 +261,32 @@ The archive keeps a mirror of them and annotates them; it adds and removes none.
 ### Tokens
 
 Every Maps walk runs on the operator's signed-in Google account, and each action is
-exposure for it. Tokens price that; they are the conductor's, and the members whose places are
-scanned pay.
+exposure for it. Tokens price that; they, and the prices, are the conductor's, and the members
+whose places are scanned pay. Here a walk is counted in steps.
 
-- A walk is metered by step at the admin's prices, set at the conductor and mirrored from its
-  snapshot (`mirror_prices`): opening the place, the Reviews tab, sorting (each retried click
-  apart), each scroll of the feed. "More" and screenshots cost nothing. While a step has no
-  price — before the first snapshot too — or a first screen (open, Reviews, sort) costs more
-  than `tokens.per_hour`, no Maps walk starts: Maps is closed, and a scan asked for is refused
-  (`429`) saying which; a place's card shows "no walks".
-- What a member holds is their balance in the conductor's last snapshot (`mirror_balances`, by
-  `sub`; none told is 0) less the equal shares (`ceil(spent / payers)`) of the charges past
-  the snapshot's `charges_through` that name them, never below 0. No network is asked: a
-  conductor away leaves walks going, and their charges wait in the feed.
+- A walk is counted by step: opening the place, the Reviews tab, sorting (each retried click
+  apart), each scroll of the feed. "More" and screenshots cost nothing. A first screen (open,
+  Reviews, sort) is 3 steps; `walks.steps_per_hour` below it is refused at boot.
+- What a member may take is their allowance in the conductor's last snapshot
+  (`mirror_allowances`, by `sub`: steps, or any; none told is 0) less the equal shares
+  (`ceil(steps / payers)`) of the steps of the charges past the snapshot's `charges_through`
+  that name them, never below 0. No network is asked: a conductor away leaves walks going, and
+  their charges wait in the feed.
 - A scheduled scan of a target is paid by the members tracking it (a track live). Its walk may
-  spend their holdings together, within what the account has left this hour
-  (`tokens.per_hour`); the next scroll past that ends the walk (`WalkEnd::Budget`), recording a
+  take their allowances together, within what the account has left this hour
+  (`walks.steps_per_hour`); the next scroll past that ends the walk (`WalkEnd::Budget`), recording a
   cut as a limit does — a first scan too — so the next scan goes on from there. A scan a member
   asks for (`POST /me/gmbs/{gmb}/tracks/{target}/scan`) is that member's alone, and refused
   (`429`) while they hold less than a first screen or the GMB is switched off or not verified; asked for while the same scan is already
   queued, it is that job's and its first requester pays. Places nobody tracks, the operator's
   jobs and ad-hoc captures are paid by no one and limited by the hour only.
-- The run's end transaction writes what it cost to `token_charges(id, run_id, payers, spent,
-  kick_back, label, at)` when it had payers and spent anything; `kick_back` when it failed or
+- The run's end transaction writes its charge to `token_charges(id, run_id, payers, kick_back,
+  label, at)` when it had payers and took any step, its steps being its usage rows; `kick_back` when it failed or
   met a failure (`Warning::Failure`; a `Warning::Limit` is none): the conductor owes each payer
   back what they paid. A run a stopped process left open writes none. The hour still counts
   the run. Purge leaves the feed alone (no foreign key to `runs`).
 - `GET /api/conductor/charges?after=&limit=` (1–500) is the feed, an `sa_core::tokens::ChargePage`
-  (payers by `sub`, a UUID), ascending, `next` the page's last id. The conductor splits each charge within its balances, owes the kick-backs, and tells
+  (payers by `sub`, a UUID, and what the run `used`), ascending, `next` the page's last id. The conductor prices and splits each charge within its balances, owes the kick-backs, and tells
   the archive the cursor in its next snapshot; a `charges_through` behind the stored one or past
   the feed is a 409.
 - A place held for tokens shows "out of tokens" on its card (`held`).
@@ -319,7 +317,7 @@ the service.
   request is one person holding that, without the panel, for a local dashboard
   (`nix run .#dev-mfe`): the owner of a mirrored GMB, so it shows what the worker scans; with
   several, the one `--dev-as <person id>` names; before anyone has one, a made-up `dev`. Its
-  balance is the mirror's: standalone, with no conductor, its places are held.
+  allowance is the mirror's: standalone, with no conductor, its places are held.
   `--no-login-check` (outside production; `nix run .#dev-mfe` passes it): no boot check of the
   Google accounts, and every one signed out fails walks without ending `serve`.
 

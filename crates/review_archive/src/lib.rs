@@ -19,12 +19,14 @@
 //!
 //! ```no_run
 //! # async fn demo() -> eyre::Result<()> {
-//! use review_archive::{Archive, config::Config, core::dto::NewTarget};
+//! use review_archive::{Archive, config::Config, core::dto::NewTarget, places::Asked};
 //!
 //! let mut config = Config::default();
 //! config.data_dir = Some("/var/lib/review_archive".into());
 //! let archive = Archive::open(config).await?;
-//! let added = archive.add_target(&NewTarget { place: Some("ChIJLU7jZClu5kcR4PcOOO6p3I0".into()), ..Default::default() }, "").await?;
+//! // no Places key handed: a place id is taken as it is
+//! let asked = Asked { key: None, tally: &Default::default() };
+//! let added = archive.add_target(&NewTarget { place: Some("ChIJLU7jZClu5kcR4PcOOO6p3I0".into()), ..Default::default() }, asked).await?;
 //! let run = archive.scan_target(added.target.id).await?;
 //! println!("{run}");
 //! archive.close().await;
@@ -39,6 +41,8 @@ mod archive;
 pub mod browser;
 pub mod config;
 mod failure;
+#[cfg(feature = "store")]
+pub mod places;
 #[cfg(feature = "store")]
 pub mod record;
 pub mod sources;

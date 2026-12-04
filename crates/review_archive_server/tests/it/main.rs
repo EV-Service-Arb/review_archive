@@ -22,8 +22,7 @@ fn snapshot(owner: &str, id: i64, place_id: &str) -> review_archive::core::dto::
 			name: format!("GBP {id}"),
 			address: None,
 		}],
-		balances: Default::default(),
+		allowances: Default::default(),
 		charges_through: 0,
-		prices: Default::default(),
 	}
 }

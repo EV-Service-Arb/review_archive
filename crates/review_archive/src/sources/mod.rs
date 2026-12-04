@@ -8,7 +8,7 @@ pub mod maps;
 
 use std::future::Future;
 
-use review_archive_core::{Known, Scan, Target, tokens::Meter};
+use review_archive_core::{Known, Scan, Target, walks::Meter};
 
 /// A source of reviews for a target. Read-only by contract: no implementation may post,
 /// edit, reply to or report anything, and none may disguise what it is.
@@ -20,7 +20,7 @@ use review_archive_core::{Known, Scan, Target, tokens::Meter};
 /// does not use it spends nothing.
 ///
 /// ```
-/// use review_archive::{core::{Coverage, Known, Scan, Target, tokens::Meter}, sources::ReviewSource};
+/// use review_archive::{core::{Coverage, Known, Scan, Target, walks::Meter}, sources::ReviewSource};
 ///
 /// /// A platform whose API lists every review.
 /// struct Listed(Vec<review_archive::core::Observed>);

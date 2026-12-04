@@ -5,7 +5,7 @@ use review_archive_core::{
 	Known, Scan, Target,
 	dto::CaptureLimits,
 	maps::{NewestFirst, Requested},
-	tokens::Meter,
+	walks::Meter,
 };
 
 use super::ReviewSource;

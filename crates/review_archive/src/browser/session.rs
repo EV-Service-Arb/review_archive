@@ -12,7 +12,7 @@ use review_archive_core::{
 		WalkEnd, WalkPolicy, Walked, WalkedCard, parse,
 		selectors::{self as sel, js},
 	},
-	tokens::{Meter, WalkStep},
+	walks::{Meter, WalkStep},
 };
 use serde::Serialize;
 use v_utils::memory_lease::Lease;

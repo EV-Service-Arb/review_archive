@@ -8,13 +8,13 @@ use jiff::{SignedDuration, Timestamp};
 use review_archive::{
 	Archive, Rejected, Remedy, SessionError,
 	config::Config,
-	core::{Coverage, Known, Scan, Target, TargetId, dto::NewTarget, tokens::Meter},
+	core::{Coverage, Known, Scan, Target, TargetId, dto::NewTarget, walks::Meter},
 	describe, remedy,
 	sources::ReviewSource,
 };
 
-#[path = "../support/priced.rs"]
-mod priced;
+#[path = "../support/conductor.rs"]
+mod conductor;
 
 struct SlowStart;
 
@@ -72,7 +72,7 @@ async fn open(dir: &Path) -> Archive {
 	})
 	.await
 	.unwrap();
-	archive.apply_snapshot(&priced::snapshot()).await.unwrap();
+	archive.apply_snapshot(&conductor::snapshot()).await.unwrap();
 	archive
 }
 
@@ -91,7 +91,7 @@ async fn pauses_maps_until_a_probe(failing: impl ReviewSource, said: &str) {
 			place: Some(format!("ChIJlaunchtest{i:0>12}")),
 			..Default::default()
 		};
-		targets.push(archive.add_target(&t, "").await.unwrap().target);
+		targets.push(archive.add_target(&t, conductor::unhanded()).await.unwrap().target);
 	}
 
 	let recorded = archive.record(&failing, &targets[0]).await.unwrap();

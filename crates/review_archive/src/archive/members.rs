@@ -10,12 +10,16 @@ use review_archive_core::{
 		TargetDto, TrackPatch, UsagePage,
 	},
 	parse_interval,
+	walks::FIRST_SCREEN,
 };
 use sa_alerts::NotePage;
 use sa_core::prices::{Spender, WalkStep};
 
 use super::Archive;
-use crate::store::people::{Claim, Seen};
+use crate::{
+	places::Asked,
+	store::people::{Claim, Seen},
+};
 
 impl Archive {
 	/// The person the panel vouches for; see [`Store::person`](crate::store::Store::person).
@@ -28,18 +32,14 @@ impl Archive {
 		self.store()?.patch_track(member, gmb, target, patch).await
 	}
 
-	/// Asks Google about a tracked place again and takes its id, name and address as Google
-	/// gives them now, bought by the conductor for the member `assertion` names, as their GMB's
-	/// gmail. Refused when the newer id is another target's already.
-	pub async fn relink(&self, member: PersonId, gmb: i64, target: TargetId, assertion: &str) -> eyre::Result<TargetDto> {
-		let store = self.store()?;
+	/// Asks Google about a tracked place again, on the key the call was handed, and takes its id,
+	/// name and address as Google gives them now. Refused when the newer id is another target's already.
+	pub async fn relink(&self, member: PersonId, gmb: i64, target: TargetId, asked: Asked<'_>) -> eyre::Result<TargetDto> {
+		let stored = self.stored()?;
+		let store = &stored.store;
 		store.check_track(member, gmb, target).await?;
 		let t = store.target(target).await?;
-		let place = self
-			.places()?
-			.details(&t.place_id, sa_places::Ask::Afresh, &sa_places::Vouched { assertion, gbp: Some(gmb) })
-			.await
-			.map_err(crate::failure::places_error)?;
+		let place = stored.places.details(store, &t.place_id, true, asked).await?;
 		if place.place_id != t.place_id
 			&& let Some(other) = store.find_target(&place.place_id, &t.lang, t.gbp.as_ref()).await?
 		{
@@ -51,10 +51,7 @@ impl Archive {
 
 	/// The member's gmails, their GMBs, and each one's places as tracked.
 	pub async fn overview(&self, member: PersonId) -> eyre::Result<Vec<GmailOverview>> {
-		let store = self.store()?;
-		// no walk starts: each place's scan_cost is null, and asking for a scan says why
-		let prices = store.walk_prices(&self.inner.tokens).await?.ok();
-		store.overview(member, prices.as_ref(), Timestamp::now()).await
+		self.store()?.overview(member, Timestamp::now()).await
 	}
 
 	/// The member's GMBs' tags for the conductor's page.
@@ -79,8 +76,7 @@ impl Archive {
 			return Err(Rejected::Busy(why).into());
 		}
 		let sub = store.person_by_id(member).await?.and_then(|p| p.sub).expect("check_track matched their GMB by their sub");
-		let prices = store.walk_prices(&self.inner.tokens).await?.map_err(|no| Rejected::Busy(no.to_string()))?;
-		if store.holdings(&[sub]).await? < prices.first_screen() {
+		if store.holdings(&[sub]).await?.is_some_and(|h| h < FIRST_SCREEN) {
 			return Err(Rejected::Busy("you are out of tokens".into()).into());
 		}
 		store.enqueue_job(JobKind::Scan, target, None, Some(member), self.inner.defaults.max_queued_jobs, now).await

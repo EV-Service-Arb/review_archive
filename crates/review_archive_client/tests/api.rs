@@ -17,11 +17,11 @@ use review_archive::{
 	core::{
 		Coverage, Known, Observed, OwnerPost, Scan, Target,
 		dto::{
-			CaptureRequest, Country, Event, JobAccepted, JobStatus, LocationSummary, Managed, Me, NewTarget, NewWebhook, OnGoogle, Setting, Settings, SettingsPatch, Snapshot, TargetPatch,
-			TrackPatch,
+			Allowance, CaptureRequest, Country, Event, JobAccepted, JobStatus, LocationSummary, Managed, Me, NewTarget, NewWebhook, OnGoogle, Setting, Settings, SettingsPatch, Snapshot,
+			TargetPatch, TrackPatch,
 		},
 		schedule::Schedule,
-		tokens::{Meter, Tokens},
+		walks::{Meter, Walks},
 	},
 	record::Recorder,
 	sources::ReviewSource,
@@ -37,9 +37,6 @@ use review_archive_server::{
 	worker::Signals,
 };
 use sa_auth::Signer;
-
-#[path = "../../review_archive/tests/support/priced.rs"]
-mod priced;
 
 /// The panel's signing key, and another under the same id that the archive does not hold.
 const PANEL_KEY: &str = "panel:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -178,7 +175,7 @@ impl Env {
 				name: format!("GBP {id}"),
 				address: None,
 			});
-			m.balances.entry(owner.parse().unwrap()).or_insert(1000);
+			m.allowances.entry(owner.parse().unwrap()).or_insert(Allowance::Steps(1000));
 			m.clone()
 		};
 		self.archive.apply_snapshot(&snap).await.unwrap();
@@ -209,7 +206,6 @@ async fn env_with(http: HttpConfig) -> Env {
 	// the webhooks here point at loopback, which only a listed host may
 	config.webhooks.allowed_hosts = vec!["127.0.0.1".into()];
 	let archive = Archive::open(config).await.unwrap();
-	archive.apply_snapshot(&priced::snapshot()).await.unwrap();
 	let signals = Arc::new(Signals::default());
 	let signer: Arc<Signer> = Arc::new(PANEL_KEY.parse().unwrap());
 	let panel = {
@@ -240,7 +236,11 @@ async fn env_with(http: HttpConfig) -> Env {
 		base,
 		client,
 		server,
-		mirror: Mutex::new(priced::snapshot()),
+		mirror: Mutex::new(Snapshot {
+			gmbs: vec![],
+			allowances: Default::default(),
+			charges_through: 0,
+		}),
 	}
 }
 
@@ -1077,9 +1077,8 @@ async fn a_dev_member_stands_in_for_a_missing_sign_in() {
 			name: "GBP 1".into(),
 			address: None,
 		}],
-		balances: Default::default(),
+		allowances: Default::default(),
 		charges_through: 0,
-		prices: Default::default(),
 	};
 	archive.apply_snapshot(&snapshot).await.unwrap();
 	let dev = Dev::new(test_user());
@@ -1582,7 +1581,7 @@ async fn my_gmbs_draws_live_reviews_by_collected_day() {
 			blobs: &blobs,
 			now,
 			schedule: &Schedule::default(),
-			tokens: &Tokens::default(),
+			walks: &Walks::default(),
 		}
 		.run(&Listed(reviews), &target)
 		.await
@@ -1784,7 +1783,7 @@ async fn the_conductor_reads_what_is_gone_from_a_gmb() {
 			blobs: &blobs,
 			now,
 			schedule: &Schedule::default(),
-			tokens: &Tokens::default(),
+			walks: &Walks::default(),
 		}
 		.run(&Listed(reviews), &target)
 		.await
@@ -1998,7 +1997,7 @@ async fn the_snapshot_tracks_every_placed_gbp() {
 			"state": state, "country": country, "name": format!("GBP {id}"), "address": "1 rue de la Paix, Paris",
 		})
 	};
-	let snapshot = |gbps: Vec<serde_json::Value>| serde_json::json!({"gmbs": gbps, "balances": {ALICE: 1000, BOB: 1000}, "charges_through": 0, "prices": priced::snapshot().prices});
+	let snapshot = |gbps: Vec<serde_json::Value>| serde_json::json!({"gmbs": gbps, "allowances": {ALICE: {"steps": 1000}, BOB: {"steps": 1000}}, "charges_through": 0});
 	let overview = async |who: &str| -> Vec<serde_json::Value> {
 		let gmails: Vec<serde_json::Value> = http_as(&Who::member(who)).get(format!("{}/me/overview", e.base)).send().await.unwrap().json().await.unwrap();
 		gmails.into_iter().flat_map(|g| g["gmbs"].as_array().unwrap().clone()).collect()

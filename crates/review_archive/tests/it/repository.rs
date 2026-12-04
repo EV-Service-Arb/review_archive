@@ -14,7 +14,7 @@ use review_archive::{
 		dto::{RunStatus, TargetPatch},
 		maps::{NewestFirst, WalkPolicy},
 		schedule::Schedule,
-		tokens::{Meter, Tokens},
+		walks::{Meter, Walks},
 	},
 	record::Recorder,
 	sources::ReviewSource,
@@ -22,7 +22,7 @@ use review_archive::{
 };
 
 static SCHEDULE: LazyLock<Schedule> = LazyLock::new(Schedule::default);
-static TOKENS: LazyLock<Tokens> = LazyLock::new(Tokens::default);
+static WALKS: LazyLock<Walks> = LazyLock::new(Walks::default);
 
 thread_local! {
 	// `#[tokio::test]` runs each test on a thread of its own
@@ -141,7 +141,7 @@ impl Env {
 			blobs: &self.blobs,
 			now,
 			schedule: &SCHEDULE,
-			tokens: &TOKENS,
+			walks: &WALKS,
 		}
 	}
 
@@ -737,9 +737,8 @@ async fn an_untracked_place_is_purged_after_a_week() {
 			name: "m's".into(),
 			address: None,
 		}],
-		balances: Default::default(),
+		allowances: Default::default(),
 		charges_through: 0,
-		prices: Default::default(),
 	};
 	e.store.apply_snapshot(&gmb(false), now()).await.unwrap();
 	e.store.apply_snapshot(&gmb(true), now()).await.unwrap();

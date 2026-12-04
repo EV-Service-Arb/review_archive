@@ -14,7 +14,7 @@ use review_archive_core::{
 	},
 	fmt_ts,
 	stick::{self, Tracked, Watched},
-	tokens::WalkPrices,
+	walks::FIRST_SCREEN,
 };
 use sa_core::feeds::{GONE_MAX, GoneReview};
 use sqlx::{FromRow, SqliteConnection};
@@ -69,7 +69,7 @@ struct LocationRow {
 	running_since: Option<String>,
 	queued_since: Option<String>,
 	queued_ahead: i64,
-	scan_cost: Option<i64>,
+	scan_steps: Option<i64>,
 }
 
 #[derive(FromRow)]
@@ -120,7 +120,7 @@ impl Store {
 	}
 
 	/// The member's gmails, each one's GMBs, and their places as tracked.
-	pub async fn overview(&self, member: PersonId, prices: Option<&WalkPrices>, now: Timestamp) -> eyre::Result<Vec<GmailOverview>> {
+	pub async fn overview(&self, member: PersonId, now: Timestamp) -> eyre::Result<Vec<GmailOverview>> {
 		let days_ago = |d: i64| fmt_ts(now - SignedDuration::from_hours(24 * d));
 		// one snapshot: every location row's GMB is among the GMBs read
 		let mut tx = self.pool.begin().await.wrap_err("starting a read")?;
@@ -162,7 +162,7 @@ impl Store {
 			        (SELECT created_at FROM jobs WHERE target_id = t.id AND status = 'queued' AND kind = 'scan' ORDER BY id LIMIT 1) AS queued_since,
 			        (SELECT COUNT(*) FROM jobs a WHERE a.status = 'queued'
 			          AND a.id < (SELECT id FROM jobs WHERE target_id = t.id AND status = 'queued' AND kind = 'scan' ORDER BY id LIMIT 1)) AS queued_ahead,
-			        (SELECT tokens FROM runs WHERE target_id = t.id AND ad_hoc = 0 AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1) AS scan_cost
+			        (SELECT walked FROM runs WHERE target_id = t.id AND ad_hoc = 0 AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1) AS scan_steps
 			 FROM tracks k
 			 JOIN targets t ON t.id = k.target_id
 			 LEFT JOIN posts p ON p.id = (SELECT id FROM posts WHERE target_id = t.id ORDER BY first_seen DESC, id DESC LIMIT 1)
@@ -183,10 +183,7 @@ impl Store {
 				.map(str::parse)
 				.transpose()
 				.wrap_err_with(|| format!("target {}'s last run has an unknown status", r.target.id))?;
-			let held = match prices {
-				Some(p) => self.held(TargetId(r.target.id), p).await?,
-				None => false, // out of tokens is held at a price; with none, nothing walks
-			};
+			let held = self.held(TargetId(r.target.id)).await?;
 			let track = LocationSummary {
 				target: Target::try_from(r.target)?.into(),
 				enabled: r.track_enabled,
@@ -223,7 +220,7 @@ impl Store {
 					(None, Some(since)) => Some(ScanState::Queued { since, ahead: r.queued_ahead }),
 					(None, None) => None,
 				},
-				scan_cost: prices.map(|p| r.scan_cost.unwrap_or(p.first_screen())), // a place never walked costs at least its first screen
+				scan_steps: r.scan_steps.map_or(FIRST_SCREEN, |s| s.max(FIRST_SCREEN)), // a scan reads at least its first screen; runs from before steps were counted say 0
 			};
 			assert!(tracks.insert(r.gmb_id, track).is_none(), "GMB {} tracks two places; a GMB tracks its one", r.gmb_id);
 		}

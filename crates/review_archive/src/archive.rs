@@ -28,6 +28,7 @@ use review_archive_core::{
 	},
 	fmt_ts, parse_date, parse_interval, parse_since,
 	schedule::{LastRun, Schedule},
+	walks::FIRST_SCREEN,
 };
 #[cfg(feature = "store")]
 use v_utils::Timeframe;
@@ -39,6 +40,7 @@ use crate::config::Secrets;
 use crate::config::{Config, Defaults};
 #[cfg(feature = "store")]
 use crate::{
+	places::{Asked, Place},
 	record::{Recorded, Recorder},
 	sources::ReviewSource,
 	store::{
@@ -140,7 +142,7 @@ impl Archive {
 		let store = match (config.db_path(), config.blob_dir()) {
 			(Some(db), Some(blobs)) => {
 				let stored = Stored {
-					google: config.queries_cache.as_deref().map(sa_places::Google::remote).transpose()?,
+					places: crate::places::Places::try_new(&config.places_api)?,
 					store: Store::open(&db, config.defaults.interval).await?,
 					blobs: BlobStore::new(blobs),
 				};
@@ -160,7 +162,7 @@ impl Archive {
 				#[cfg(feature = "store")]
 				schedule: config.schedule,
 				#[cfg(feature = "store")]
-				tokens: config.tokens,
+				walks: config.walks,
 				defaults: config.defaults,
 				#[cfg(feature = "store")]
 				secrets: config.secrets,
@@ -211,7 +213,7 @@ impl Archive {
 		// nothing archived: every card is wanted, and stopping at the limit leaves no gap
 		let nothing = Known { initial: true, ..Known::default() };
 		let mut policy = Requested::new(&nothing, req.limits.review_ids.clone());
-		let mut meter = review_archive_core::tokens::Meter::uncounted();
+		let mut meter = review_archive_core::walks::Meter::uncounted();
 		let walked = self.inner.browser.walk(&req.place_id, lang, &mut policy, &mut meter, max).await?;
 		let page_url = walked.page_url.clone();
 		let mut scan = policy.conclude(walked, Timestamp::now());
@@ -237,33 +239,16 @@ impl Archive {
 			.ok_or_else(|| eyre::eyre!("this archive was opened without a data dir, so it stores nothing"))
 	}
 
-	/// Places, through the conductor.
+	/// The place `place` names, asked of Places on the key the call was handed.
 	#[cfg(feature = "store")]
-	pub(crate) fn places(&self) -> eyre::Result<&sa_places::Google<sa_places::Remote>> {
-		self.stored()?
-			.google
-			.as_ref()
-			.ok_or_else(|| Rejected::invalid("asking Places needs the conductor: `queries_cache` in the config, its `<origin>/api/queries_cache`").into())
+	async fn resolve(&self, place: &str, asked: Asked<'_>) -> eyre::Result<(String, Option<Place>)> {
+		let stored = self.stored()?;
+		stored.places.resolve(&stored.store, place, asked).await
 	}
 
-	/// The place `place` names, asked of Places for the person `assertion` names; without the
-	/// conductor, a place id alone, unasked.
-	#[cfg(feature = "store")]
-	async fn resolve(&self, place: &str, assertion: &str) -> eyre::Result<(String, Option<sa_places::Place>)> {
-		if self.stored()?.google.is_none()
-			&& let Ok(sa_places::parse::Parsed::PlaceId(id)) = sa_places::parse::parse(place.trim())
-		{
-			return Ok((id, None));
-		}
-		self.places()?
-			.resolve(place, &sa_places::Vouched { assertion, gbp: None })
-			.await
-			.map_err(crate::failure::places_error)
-	}
-
-	/// Watches a place: a place id, or a Google Maps URL (resolved with the Places API, bought by
-	/// the conductor for the person `assertion` names). A `gbp` location makes it a `gbp` target.
-	pub async fn add_target(&self, req: &NewTarget, assertion: &str) -> eyre::Result<Added> {
+	/// Watches a place: a place id, or a Google Maps URL (resolved with the Places API on the key
+	/// the call was handed). A `gbp` location makes it a `gbp` target.
+	pub async fn add_target(&self, req: &NewTarget, asked: Asked<'_>) -> eyre::Result<Added> {
 		let place = req
 			.place
 			.as_deref()
@@ -271,7 +256,7 @@ impl Archive {
 			.ok_or_else(|| Rejected::invalid("name the place: `place` or `maps_url`"))?;
 		let interval = req.interval.as_deref().map(parse_interval).transpose()?;
 		let gbp = req.gbp.as_deref().map(str::parse::<GbpLocation>).transpose()?;
-		let (place_id, resolved) = self.resolve(place, assertion).await?;
+		let (place_id, resolved) = self.resolve(place, asked).await?;
 		Ok(Added {
 			target: self.insert_target(place_id, resolved.as_ref(), req.label.clone(), req.lang.clone(), interval, gbp, true).await?,
 			resolved,
@@ -283,7 +268,7 @@ impl Archive {
 	async fn insert_target(
 		&self,
 		place_id: String,
-		resolved: Option<&sa_places::Place>,
+		resolved: Option<&Place>,
 		label: Option<String>,
 		lang: Option<String>,
 		interval: Option<Timeframe>,
@@ -367,9 +352,8 @@ impl Archive {
 		if target.kind == TargetKind::Maps {
 			let store = self.store()?;
 			let now = Timestamp::now();
-			let prices = store.walk_prices(&self.inner.tokens).await?.map_err(|no| Rejected::Busy(no.to_string()))?;
-			let payers = store.bill(target.id, job, false, now, &self.inner.tokens, &prices).await?.payers;
-			if !payers.is_empty() && store.holdings(&payers).await? < prices.first_screen() {
+			let payers = store.bill(target.id, job, false, now, &self.inner.walks).await?.payers;
+			if !payers.is_empty() && store.holdings(&payers).await?.is_some_and(|h| h < FIRST_SCREEN) {
 				return Err(Rejected::Busy(format!("target {} is held: the members paying for it are out of tokens", target.id)).into());
 			}
 		}
@@ -415,7 +399,7 @@ impl Archive {
 			store: &stored.store,
 			blobs: &stored.blobs,
 			schedule: &self.inner.schedule,
-			tokens: &self.inner.tokens,
+			walks: &self.inner.walks,
 			now: Timestamp::now,
 		}
 		.record(source, target, job)
@@ -581,14 +565,11 @@ impl Archive {
 			TargetKind::Gbp => halted.gbp.map(|why| format!("gbp is halted until a restart: {why}")),
 			TargetKind::Maps => {
 				let store = self.store()?;
-				let spent = match store.walk_prices(&self.inner.tokens).await? {
-					Err(no) => Some(no.to_string()),
-					Ok(prices) => store
-						.rail(now, &self.inner.tokens, &prices)
-						.await?
-						.reopens_at
-						.map(|at| format!("Maps has spent its hour's tokens; it reopens at {at}")),
-				};
+				let spent = store
+					.rail(now, &self.inner.walks)
+					.await?
+					.reopens_at
+					.map(|at| format!("Maps has taken its hour's steps; it reopens at {at}"));
 				match (halted.maps, store.breaker().await?, spent) {
 					(Some(why), ..) => Some(format!("Maps is halted until a restart: {why}")),
 					(None, Some(b), _) if job && now < b.job_probe_after => Some(format!("Maps is paused after {}: a scan asked for may probe it from {}", b.reason, b.job_probe_after)),
@@ -663,7 +644,7 @@ impl Archive {
 	/// Queues an ad-hoc capture of a place. Nothing is registered: the results are kept
 	/// under the place's existing `maps` target for that language if there is one, else
 	/// under a new, disabled one, so nothing captured is lost and nothing gets scheduled.
-	pub async fn enqueue_capture(&self, req: &dto::CaptureRequest, assertion: &str) -> eyre::Result<i64> {
+	pub async fn enqueue_capture(&self, req: &dto::CaptureRequest, asked: Asked<'_>) -> eyre::Result<i64> {
 		let store = self.store()?;
 		let place = req
 			.place
@@ -680,7 +661,7 @@ impl Archive {
 		}
 		let lang = req.lang.clone().unwrap_or_else(|| self.inner.defaults.lang.clone());
 		check_lang(&lang)?;
-		let (place_id, resolved) = self.resolve(place, assertion).await?;
+		let (place_id, resolved) = self.resolve(place, asked).await?;
 		let target = match store.find_target(&place_id, &lang, None).await? {
 			Some(t) => t,
 			None => self.insert_target(place_id, resolved.as_ref(), None, Some(lang), None, None, false).await?,
@@ -863,13 +844,7 @@ impl Archive {
 		let now = Timestamp::now();
 		let breaker = store.breaker().await?;
 		// none: no Maps target is due until a snapshot prices walks within the hour
-		let walks = match store.walk_prices(&self.inner.tokens).await? {
-			Ok(prices) => {
-				let rail = store.rail(now, &self.inner.tokens, &prices).await?;
-				Some((prices, rail))
-			}
-			Err(_) => None,
-		};
+		let rail = store.rail(now, &self.inner.walks).await?;
 		#[cfg(feature = "maps")]
 		let halted = self.inner.halted.lock().expect("nothing under this lock panics").clone();
 		let mut out = Vec::new();
@@ -883,9 +858,8 @@ impl Archive {
 			}
 			let mut due = self.due_at(&t).await?;
 			if t.kind == TargetKind::Maps {
-				let Some((prices, rail)) = &walks else { continue };
-				// held until a snapshot of the conductor's gives its members tokens; it is looked at again then
-				if store.held(t.id, prices).await? {
+				// held until a snapshot of the conductor's gives its members steps; it is looked at again then
+				if store.held(t.id).await? {
 					continue;
 				}
 				for at in [breaker.as_ref().map(|b| b.probe_after), rail.reopens_at].into_iter().flatten() {
@@ -950,7 +924,7 @@ pub struct Added {
 	/// The target.
 	pub target: Target,
 	/// Set whenever there is a Places key.
-	pub resolved: Option<sa_places::Place>,
+	pub resolved: Option<Place>,
 }
 
 struct Inner {
@@ -958,7 +932,7 @@ struct Inner {
 	#[cfg(feature = "store")]
 	schedule: Schedule,
 	#[cfg(feature = "store")]
-	tokens: review_archive_core::tokens::Tokens,
+	walks: review_archive_core::walks::Walks,
 	// Everything that uses the secrets and the HTTP client (resolving places, the gbp
 	// client) comes with a store.
 	#[cfg(feature = "store")]
@@ -986,7 +960,7 @@ struct Stored {
 	store: Store,
 	blobs: BlobStore,
 	/// Places, through the conductor; `None` without its queries cache.
-	google: Option<sa_places::Google<sa_places::Remote>>,
+	places: crate::places::Places,
 }
 
 impl std::fmt::Debug for Archive {
@@ -1020,7 +994,7 @@ struct NoGbpCredentials;
 
 #[cfg(all(feature = "store", feature = "maps"))]
 impl ReviewSource for NoGbpCredentials {
-	async fn scan(&self, _: &Target, _: &review_archive_core::Known, _: &mut review_archive_core::tokens::Meter) -> eyre::Result<review_archive_core::Scan> {
+	async fn scan(&self, _: &Target, _: &review_archive_core::Known, _: &mut review_archive_core::walks::Meter) -> eyre::Result<review_archive_core::Scan> {
 		Err(crate::GbpError::new_no_credentials().into())
 	}
 }

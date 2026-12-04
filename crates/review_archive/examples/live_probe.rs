@@ -30,7 +30,10 @@ async fn main() {
 					interval: Some("6h".into()),
 					..Default::default()
 				},
-				"",
+				review_archive::places::Asked {
+					key: None,
+					tally: &Default::default(),
+				},
 			)
 			.await
 			.unwrap();

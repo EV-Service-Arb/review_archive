@@ -6,7 +6,7 @@
 use std::{collections::BTreeMap, fmt};
 
 pub use sa_core::{
-	gbp::{Country, Managed, OnGoogle, Snapshot},
+	gbp::{Allowance, Country, Managed, OnGoogle, Snapshot},
 	tokens::{Charge, ChargePage},
 	usage::{UsagePage, Used},
 };
@@ -284,8 +284,8 @@ pub struct RunDto {
 	/// What it changed.
 	#[serde(flatten)]
 	pub counts: Counts,
-	/// What its walk cost, paid or not.
-	pub tokens: i64,
+	/// Steps its walk took, paid or not.
+	pub walked: i64,
 }
 
 /// What a job does. Stored as its lowercase name.
@@ -675,9 +675,8 @@ pub struct LocationSummary {
 	pub held: bool,
 	/// A scan of it under way or waiting.
 	pub scan: Option<ScanState>,
-	/// What its latest scheduled walk spent; a first screen's worth for a place never walked.
-	/// `null` while no walk starts: walks unpriced, or a first screen past the hour's limit.
-	pub scan_cost: Option<i64>,
+	/// Steps its latest scheduled walk took; a first screen's for a place never walked.
+	pub scan_steps: i64,
 }
 
 /// A scan of a place under way or waiting.

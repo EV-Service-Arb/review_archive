@@ -18,7 +18,7 @@ use std::{
 use review_archive_core::{
 	Warning,
 	maps::{Card, WalkEnd, WalkPolicy, Walked, selectors::js},
-	tokens::Meter,
+	walks::Meter,
 };
 
 use self::{profile::ProfileLock, session::Session};
