@@ -234,7 +234,7 @@ pub enum GbpError {
 #[derive(Debug, miette::Diagnostic, thiserror::Error)]
 pub enum PlacesError {
 	/// It refused the key the conductor handed: answered as Google said it, for the conductor to
-	/// read (`sa_core::prices::KeyRefused`).
+	/// read (`sa_wire::prices::KeyRefused`).
 	#[leaf]
 	#[error("Places API, {asked}: {status}: {body}")]
 	#[diagnostic(code(review_archive::places::refused), help("the conductor reads it: a spent key it replaces, any other refusal it tells the caller"))]

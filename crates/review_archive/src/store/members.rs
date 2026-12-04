@@ -16,7 +16,7 @@ use review_archive_core::{
 	stick::{self, Tracked, Watched},
 	walks::FIRST_SCREEN,
 };
-use sa_core::feeds::{GONE_MAX, GoneReview};
+use sa_wire::feeds::{GONE_MAX, GoneReview};
 use sqlx::{FromRow, SqliteConnection};
 
 use super::{REVIEW_SELECT, ReviewRow, Store, TargetRow, parse_ts};

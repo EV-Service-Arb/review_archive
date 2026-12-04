@@ -18,7 +18,7 @@ use review_archive::{
 	config::Config,
 	store::people::{Claim, Seen},
 };
-use sa_core::prices::{KEY_HEADER, SPENT_HEADER};
+use sa_wire::prices::{KEY_HEADER, SPENT_HEADER};
 use serde_json::{Value, json};
 
 const OWNER: &str = "00000000-0000-0000-0000-00000000000b";

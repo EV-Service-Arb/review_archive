@@ -938,7 +938,7 @@ async fn a_write_is_told_on_the_feed_by_the_tables_a_read_names() {
 	let read: Vec<String> = board.headers()["x-sa-reads"].to_str().unwrap().split(", ").map(str::to_owned).collect();
 	assert!(read.iter().any(|r| r == "review_archive.tracks"), "{read:?}");
 
-	let feed = sa_core::feeds::CHANGES;
+	let feed = sa_wire::feeds::CHANGES;
 	let conductor = e.signer.sign(&sa_auth::Assertion {
 		aud: sa_auth::Service::ReviewArchive,
 		principal: sa_auth::Principal::Conductor,
@@ -954,11 +954,11 @@ async fn a_write_is_told_on_the_feed_by_the_tables_a_read_names() {
 			lines.push_str(std::str::from_utf8(&feed.chunk().await.unwrap().expect("the feed stays open")).unwrap());
 		}
 		let (line, rest) = lines.split_once('\n').unwrap();
-		let line: sa_core::feeds::Line = serde_json::from_str(line).unwrap();
+		let line: sa_wire::feeds::Line = serde_json::from_str(line).unwrap();
 		lines = rest.to_owned();
 		line
 	};
-	assert_eq!(next().await, sa_core::feeds::Line::Resync, "a reader reads all first");
+	assert_eq!(next().await, sa_wire::feeds::Line::Resync, "a reader reads all first");
 
 	let favorite = TrackPatch {
 		favorite: Some(true),
@@ -967,7 +967,7 @@ async fn a_write_is_told_on_the_feed_by_the_tables_a_read_names() {
 	alice.patch_track(g, t, &favorite).await.unwrap();
 	let mut told = BTreeSet::new();
 	while let Ok(line) = tokio::time::timeout(Duration::from_millis(500), next()).await {
-		let sa_core::feeds::Line::Changed { topic } = line else { panic!("{line:?} amid a write") };
+		let sa_wire::feeds::Line::Changed { topic } = line else { panic!("{line:?} amid a write") };
 		told.insert(topic);
 	}
 	assert_eq!(told, ["review_archive.tracks".to_owned()].into(), "the write's tables, and only those");
@@ -1742,9 +1742,9 @@ async fn the_conductor_pulls_each_appearance_of_a_review() {
 	let page = |after: i64, limit: u32| {
 		let e = &e;
 		async move {
-			as_conductor(e, &format!("{}?after={after}&limit={limit}", sa_core::feeds::REVIEWS))
+			as_conductor(e, &format!("{}?after={after}&limit={limit}", sa_wire::feeds::REVIEWS))
 				.await
-				.json::<sa_core::feeds::ReviewPage>()
+				.json::<sa_wire::feeds::ReviewPage>()
 				.await
 				.unwrap()
 		}
@@ -1773,8 +1773,8 @@ async fn the_conductor_reads_what_is_gone_from_a_gmb() {
 	let alice = e.member(ALICE);
 	let g = e.gmb(ALICE, "a@gmail.com", PLACE).await;
 	let t = track_of(&alice, g).await.id;
-	let path = sa_core::feeds::GONE.replace("{gmb}", &g.to_string());
-	let gone = async || as_conductor(&e, &path).await.json::<Vec<sa_core::feeds::GoneReview>>().await.unwrap();
+	let path = sa_wire::feeds::GONE.replace("{gmb}", &g.to_string());
+	let gone = async || as_conductor(&e, &path).await.json::<Vec<sa_wire::feeds::GoneReview>>().await.unwrap();
 	let target = e.archive.target(review_archive::core::TargetId(t)).await.unwrap();
 	let blobs = BlobStore::new(e.dir.path().join("blobs"));
 	let walk = async |now: fn() -> Timestamp, reviews: Vec<Observed>| {
@@ -1815,7 +1815,7 @@ async fn the_conductor_reads_what_is_gone_from_a_gmb() {
 	assert_eq!(
 		gone().await,
 		[
-			sa_core::feeds::GoneReview {
+			sa_wire::feeds::GoneReview {
 				review_id: "asked".into(),
 				author: "author asked".into(),
 				author_url: asked.author_url.clone(),
@@ -1829,7 +1829,7 @@ async fn the_conductor_reads_what_is_gone_from_a_gmb() {
 				replied: true,
 				reinstatement_requested_at: Some(requested_at),
 			},
-			sa_core::feeds::GoneReview {
+			sa_wire::feeds::GoneReview {
 				review_id: "bare".into(),
 				author: "author bare".into(),
 				author_url: None,

@@ -59,7 +59,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Caller {
 
 impl OperationInput for Caller {}
 
-impl sa_core::prices::Payer for Caller {
+impl sa_wire::prices::Payer for Caller {
 	type Who = PersonId;
 
 	fn payer(&self) -> PersonId {

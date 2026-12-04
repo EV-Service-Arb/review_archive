@@ -1,10 +1,10 @@
 //! The Grafana dashboards of `GET /dashboards`, for the conductor's Grafana, built over the
-//! document (`sa_core::dashboards`): a panel names its operation, and what it reads is that
+//! document (`sa_wire::dashboards`): a panel names its operation, and what it reads is that
 //! operation's answer. The page frames them (`review_archive_web/src/grafana.rs`).
 
 use ev_lib::api::{OpenApi, op_id};
 use review_archive_core::dashboards::{LOCATION, OVERVIEW, Review, up, var};
-use sa_core::dashboards::{Board, Column, Panel, Query, Select};
+use sa_wire::dashboards::{Board, Column, Panel, Query, Select};
 use serde_json::{Value, json};
 use strum::IntoEnumIterator;
 

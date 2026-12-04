@@ -23,7 +23,7 @@ use review_archive::{
 		people::{Claim, Seen},
 	},
 };
-use sa_core::prices::{Item, Spender};
+use sa_wire::prices::{Item, Spender};
 use tokio::sync::Notify;
 use uuid::Uuid;
 

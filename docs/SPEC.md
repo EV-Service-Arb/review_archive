@@ -219,7 +219,7 @@ The archive keeps a mirror of them and annotates them; it adds and removes none.
   conductor's GBPs with a place (GMBs here; a draft is never sent), its ids, `owner` a `sub`, `enabled` its
   switch, which may govern other services too, `state` `verifying | verified | suspended`, `lang` the Maps
   language of its country (none only for a removed one). `PUT /api/conductor/gmbs` (a Conductor assertion, below), an
-  `sa_core::gbp::Snapshot` (the conductor's: the GBP with its state and country, `Country::lang` the language), upserts every one
+  `sa_wire::gbp::Snapshot` (the conductor's: the GBP with its state and country, `Country::lang` the language), upserts every one
   in one transaction and never deletes; a GMB whose place changes, or one missing from the snapshot,
   is a 409 and nothing is written. Its gmail and owner may change (a transfer): its track and appeals
   go with it. A GMB the conductor removes loses its track; its appeals stay. GBP reads keep the service's one grant: a
@@ -285,7 +285,7 @@ whose places are scanned pay. Here a walk is counted in steps.
   met a failure (`Warning::Failure`; a `Warning::Limit` is none): the conductor owes each payer
   back what they paid. A run a stopped process left open writes none. The hour still counts
   the run. Purge leaves the feed alone (no foreign key to `runs`).
-- `GET /api/conductor/charges?after=&limit=` (1–500) is the feed, an `sa_core::tokens::ChargePage`
+- `GET /api/conductor/charges?after=&limit=` (1–500) is the feed, an `sa_wire::tokens::ChargePage`
   (payers by `sub`, a UUID, and what the run `used`), ascending, `next` the page's last id. The conductor prices and splits each charge within its balances, owes the kick-backs, and tells
   the archive the cursor in its next snapshot; a `charges_through` behind the stored one or past
   the feed is a 409.
@@ -340,9 +340,9 @@ publishes. Ops alerts stay on Discord.
   transaction of a `review.new`, `review.gone` or `review.reappeared` (a first scan's too), a row
   per GMB tracking the place, the review as it is then, `at` the move's time; never pruned. A GMB's
   log (`GET /me/gmbs/{gmb}/events`) reads its moves from it. A review without stars has
-  none. `GET /api/conductor/reviews?after=&limit=` (1–500) is that feed, `sa_core::feeds::ReviewPage`.
+  none. `GET /api/conductor/reviews?after=&limit=` (1–500) is that feed, `sa_wire::feeds::ReviewPage`.
 - `GET /api/conductor/gmbs/{gmb}/gone`: the reviews gone now from the place a GMB tracks, newest gone first, 100 at most
-  (`sa_core::feeds::{GoneReview, GONE_MAX}`), `captured` by a corrupted capture too, each with the GMB's open appeal's
+  (`sa_wire::feeds::{GoneReview, GONE_MAX}`), `captured` by a corrupted capture too, each with the GMB's open appeal's
   `requested_at`; a GMB without a track is a 404. A Conductor assertion only.
 - `GET /api/conductor/notifications?after=&limit=` (1–500) is the feed, ascending by `seq`,
   `next` the page's last; `GET /api/conductor/captures/{sha}.png` a recorded capture as PNG

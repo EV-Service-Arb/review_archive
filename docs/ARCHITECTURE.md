@@ -30,7 +30,7 @@ crates/review_archive/          the engine (features: maps, store)
   src/store/jobs.rs             the job queue (on-demand scans and ad-hoc captures)
   src/store/events.rs           events into the outbox (hooks), the conductor's Alerts feed and its review feed, in the scan's own transaction
   src/store/members.rs          per-member state: track switches, reinstatements
-  src/store/mirror.rs           the conductor's GMBs and walk allowances as last told (`sa_core::gbp::Snapshot`), the tracks derived from them, the charge feed and the usage feed
+  src/store/mirror.rs           the conductor's GMBs and walk allowances as last told (`sa_wire::gbp::Snapshot`), the tracks derived from them, the charge feed and the usage feed
   src/store/people.rs           people by concierge `sub`; claiming an address's rows from before
   src/store/walks.rs            what a member may take, who pays for a scan, the account's hourly limit
   src/store/places.rs           the Places answers bought, the latest per request
@@ -43,8 +43,8 @@ crates/review_archive_server/   the `review_archive` binary: CLI, HTTP, backgrou
   src/http.rs                   the API's operations, one table (ev_lib `api`), and the document derived from it, its views
                                 the core's; `/mfe/`, the page (`--dev-member`) at every path a view parses,
                                 `GET /dashboards`: the conductor's Grafana's, built in `http/dashboards.rs` over the document
-                                (`sa_core::dashboards`: each panel names its operation, its JSONata held to the answer);
-                                the conductor's own calls at `sa_core::feeds`' paths, the change feed among them
+                                (`sa_wire::dashboards`: each panel names its operation, its JSONata held to the answer);
+                                the conductor's own calls at `sa_wire::feeds`' paths, the change feed among them
                                 (`review_archive.<table>` per committed write, ended at shutdown and at a takeover)
   src/auth.rs                   who is calling: the conductor's assertion (`sa_auth`'s gate, its `Vouch` claiming the person
                                 by `sub`); `--dev-member`'s signer
@@ -260,20 +260,20 @@ DELETE /me/gmbs/{gmb}/reinstatements/{review}
   the schedule; a target whose every track is off — switched off by its member, or its GMB switched
   off or not verified at the conductor — is left off it); every member query is scoped by the member's person id in SQL.
 - **Tokens, prices and keys are the conductor's; the archive counts steps.** A walk's allowance is
-  its payers' mirrored allowances, in steps (`sa_core::gbp::Allowance`), less the steps of its
+  its payers' mirrored allowances, in steps (`sa_wire::gbp::Allowance`), less the steps of its
   charges past the conductor's cursor, and its charge is a feed row of its end transaction naming
   what it did (`kick_back` when the run failed or met a failure; the conductor owes it back),
   which the conductor prices. It stops at that allowance and the account's hour
   (`walks.steps_per_hour`), which counts every walk. A tracked place whose members are out of
   steps is not walked; a GMB the conductor switched off, or not verified, pays for nothing. A scan a member asks for is theirs alone to pay; the operator's jobs
   and ad-hoc looks are no one's. Every run, whoever pays and failed or not, also puts what its
-  walk did into the usage feed (`GET /api/conductor/usage`, `sa_core::usage`): a row per
+  walk did into the usage feed (`GET /api/conductor/usage`, `sa_wire::usage`): a row per
   `walk.*` step it did, its count, from the same meter. The steps are kept on the open run every
   10 s; a run a restart cut off is counted from them when the next start fails it. Rows are
   written once, as the run ends, and never change. The archive never calls
   the conductor: the conductor reads the feeds and pushes the snapshot, under a Conductor assertion.
 - **Places only on a key handed per call.** An operation that asks Places states what it buys at
-  most (`x-quote`, `sa_core::prices::Buys`); the conductor hands the key for that one call
+  most (`x-quote`, `sa_wire::prices::Buys`); the conductor hands the key for that one call
   (`x-sa-places-key`), never kept or logged, and the answer says what was bought on it
   (`x-sa-spent`), Google's refusal of it answered as Google said it (`502 places_refused`). Every
   answer bought is kept here (`places_answers`): details for good, a search a day, a search's
@@ -299,7 +299,7 @@ DELETE /me/gmbs/{gmb}/reinstatements/{review}
   notes are kept a day (`serve`'s idle purge). The archive holds no bot, chat or Telegram secret.
   The same transaction writes `review_feed` a row per GMB tracking the place each time a review
   appears (a first scan too), goes or comes back, which the conductor pulls as
-  `GET /api/conductor/reviews` (`sa_core::feeds::ReviewPage`), kept for good.
+  `GET /api/conductor/reviews` (`sa_wire::feeds::ReviewPage`), kept for good.
 - **Secrets come from the environment only**, through `ev_lib::settings` in the server
   (`PANEL_ASSERTION_KEYS`, `GBP_*`, `SENTRY_DSN`, `ALERT_WEBHOOK_*`); the library takes them as
   `config::Secrets` and never reads the environment. Each is required

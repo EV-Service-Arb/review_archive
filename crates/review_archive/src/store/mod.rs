@@ -37,7 +37,7 @@ use review_archive_core::{
 	schedule::{Breaker, LastRun, Schedule},
 	walks::{Meter, WalkStep},
 };
-use sa_core::prices::Item;
+use sa_wire::prices::Item;
 use sqlx::{
 	FromRow, SqliteConnection, Transaction,
 	sqlite::{Sqlite, SqliteConnectOptions, SqliteJournalMode},

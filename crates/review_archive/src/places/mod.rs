@@ -1,4 +1,4 @@
-//! Google Places, asked on the key the conductor hands the call (`sa_core::prices::KEY_HEADER`),
+//! Google Places, asked on the key the conductor hands the call (`sa_wire::prices::KEY_HEADER`),
 //! never one of the archive's: a place from what a person pastes (an id, a Maps URL, a share
 //! link), and a place asked about again. Every answer is kept here by its request's SHA-256:
 //! details for good, a search a day, each place a search found as its details. What a call
@@ -14,7 +14,7 @@ use std::{
 use jiff::{SignedDuration, Timestamp};
 use parse::Parsed;
 use review_archive_core::Rejected;
-use sa_core::prices::{Item, KEY_REFUSED, KeyRefused, PlacesRequest, Units};
+use sa_wire::prices::{Item, KEY_REFUSED, KeyRefused, PlacesRequest, Units};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 

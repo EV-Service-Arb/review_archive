@@ -26,7 +26,7 @@ store = [
     "dep:hmac",
     "dep:sa_alerts",
     "dep:sa_auth",
-    "dep:sa_core",
+    "dep:sa_wire",
     "dep:sqlx",
     "dep:tempfile",
     "dep:url",
@@ -52,7 +52,7 @@ reqwest.workspace = true
 review_archive_core.workspace = true
 sa_alerts = { workspace = true, optional = true }
 sa_auth = { workspace = true, optional = true }
-sa_core = { workspace = true, optional = true }
+sa_wire = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

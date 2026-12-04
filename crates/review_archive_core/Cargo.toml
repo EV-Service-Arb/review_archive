@@ -24,7 +24,7 @@ ev_lib = { workspace = true, features = ["views"] }
 eyre.workspace = true
 jiff.workspace = true
 miette.workspace = true
-sa_core.workspace = true
+sa_wire.workspace = true
 schemars = { workspace = true, optional = true }
 scraper.workspace = true
 serde.workspace = true

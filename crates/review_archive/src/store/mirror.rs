@@ -10,7 +10,7 @@ use review_archive_core::{
 	dto::{Allowance, Charge, ChargePage, Country, OnGoogle, Snapshot, UsagePage, Used},
 	fmt_ts,
 };
-use sa_core::prices::Item;
+use sa_wire::prices::Item;
 use sqlx::SqliteConnection;
 
 use super::{InsertTarget, RunEnd, Store, insert_target, members::left_untracked, target_on};

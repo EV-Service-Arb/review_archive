@@ -12,7 +12,7 @@ use review_archive_core::{
 	fmt_ts,
 };
 use sa_alerts::{Note, NotePage, NoteText, Rule, Tier};
-use sa_core::feeds::{Review, ReviewPage};
+use sa_wire::feeds::{Review, ReviewPage};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
@@ -190,7 +190,7 @@ fn render(p: &EventPayload, label: &str) -> (NoteText, Option<String>) {
 		text.push_str(&format!("\n{e}"));
 	}
 	let photo = match (p.event, p.review.as_ref().and_then(|r| r.capture_sha256.as_deref())) {
-		(Event::ReviewGone, Some(sha)) => Some(format!("{}/{sha}.png", sa_core::feeds::CAPTURES)),
+		(Event::ReviewGone, Some(sha)) => Some(format!("{}/{sha}.png", sa_wire::feeds::CAPTURES)),
 		_ => None,
 	};
 	let text = truncate(text, if photo.is_some() { CAPTION_MAX } else { MESSAGE_MAX });

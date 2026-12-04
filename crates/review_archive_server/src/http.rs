@@ -46,7 +46,7 @@ use review_archive_core::{
 	views::View,
 };
 use sa_auth::{Conductor, Denied, User, Verifier};
-use sa_core::{
+use sa_wire::{
 	feeds,
 	prices::{Buys, Item, KEY_HEADER, PlacesRequest, Quoted, SPENT_HEADER, Spends, WalkStep},
 };
@@ -197,7 +197,7 @@ pub enum Code {
 	Unclaimable,
 	/// Past `http.request_timeout`.
 	TimedOut,
-	/// Google refused the key the conductor handed (`sa_core::prices::KeyRefused`).
+	/// Google refused the key the conductor handed (`sa_wire::prices::KeyRefused`).
 	PlacesRefused,
 	Internal,
 }

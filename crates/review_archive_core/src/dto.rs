@@ -5,7 +5,7 @@
 
 use std::{collections::BTreeMap, fmt};
 
-pub use sa_core::{
+pub use sa_wire::{
 	gbp::{Allowance, Country, Managed, OnGoogle, Snapshot},
 	tokens::{Charge, ChargePage},
 	usage::{UsagePage, Used},
@@ -1007,7 +1007,7 @@ pub struct StickGmb {
 	pub stick: Stick,
 }
 
-/// A page of one of the conductor's feeds (`sa_core::feeds`): charges, usage, notifications.
+/// A page of one of the conductor's feeds (`sa_wire::feeds`): charges, usage, notifications.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct FeedQuery {

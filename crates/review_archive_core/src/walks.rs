@@ -6,7 +6,7 @@ use std::{
 	sync::{Arc, Mutex},
 };
 
-pub use sa_core::prices::WalkStep;
+pub use sa_wire::prices::WalkStep;
 use serde::{Deserialize, Serialize};
 use smart_default::SmartDefault;
 

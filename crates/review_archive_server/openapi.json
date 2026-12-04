@@ -1069,7 +1069,7 @@
         "type": "object"
       },
       "OnGoogle": {
-        "description": "A [`State`] on Google: every one but a draft.\n\n- `verifying`: Waiting on Google's verification.\n- `verified`: Live: its track is walked.\n- `suspended`: Suspended by Google.",
+        "description": "A GBP's state on Google: every one but a draft's.\n\n- `verifying`: Waiting on Google's verification.\n- `verified`: Live: its track is walked.\n- `suspended`: Suspended by Google.",
         "enum": [
           "verifying",
           "verified",

@@ -3076,7 +3076,6 @@ checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
 dependencies = [
  "jiff-core",
  "jiff-static",
- "jiff-tzdb",
  "jiff-tzdb-platform",
  "log",
  "portable-atomic",
@@ -4780,7 +4779,7 @@ dependencies = [
  "review_archive_core",
  "sa_alerts",
  "sa_auth",
- "sa_core",
+ "sa_wire",
  "schemars",
  "serde",
  "serde_json",
@@ -4813,7 +4812,7 @@ dependencies = [
  "review_archive_server",
  "sa_alerts",
  "sa_auth",
- "sa_core",
+ "sa_wire",
  "serde",
  "serde_json",
  "sqlx",
@@ -4834,7 +4833,7 @@ dependencies = [
  "insta",
  "jiff",
  "miette",
- "sa_core",
+ "sa_wire",
  "schemars",
  "scraper",
  "serde",
@@ -4868,7 +4867,7 @@ dependencies = [
  "review_archive_core",
  "sa_alerts",
  "sa_auth",
- "sa_core",
+ "sa_wire",
  "schemars",
  "serde",
  "serde_json",
@@ -5101,7 +5100,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 [[package]]
 name = "sa_alerts"
 version = "0.1.0"
-source = "git+https://github.com/EV-Service-Arb/conductor?branch=main#da325d0b132a1f54cef01b753bb557a665653b43"
+source = "git+https://github.com/EV-Service-Arb/conductor?branch=main#d1518cfff0296d6074ad1df751f7f919c6b89769"
 dependencies = [
  "jiff",
  "sa_auth",
@@ -5116,7 +5115,7 @@ dependencies = [
 [[package]]
 name = "sa_auth"
 version = "0.1.0"
-source = "git+https://github.com/EV-Service-Arb/conductor?branch=main#da325d0b132a1f54cef01b753bb557a665653b43"
+source = "git+https://github.com/EV-Service-Arb/conductor?branch=main#d1518cfff0296d6074ad1df751f7f919c6b89769"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5134,25 +5133,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "sa_core"
+name = "sa_wire"
 version = "0.1.0"
-source = "git+https://github.com/EV-Service-Arb/conductor?branch=main#da325d0b132a1f54cef01b753bb557a665653b43"
+source = "git+https://github.com/EV-Service-Arb/conductor?branch=main#d1518cfff0296d6074ad1df751f7f919c6b89769"
 dependencies = [
  "axum",
  "ev_lib",
  "futures",
- "hex",
- "hmac 0.13.0",
  "jiff",
  "regex",
- "sa_alerts",
  "sa_auth",
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "strum",
- "subtle",
  "thiserror 2.0.21",
  "tokio",
  "url",

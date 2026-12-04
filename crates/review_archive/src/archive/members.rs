@@ -13,7 +13,7 @@ use review_archive_core::{
 	walks::FIRST_SCREEN,
 };
 use sa_alerts::NotePage;
-use sa_core::prices::{Spender, WalkStep};
+use sa_wire::prices::{Spender, WalkStep};
 
 use super::Archive;
 use crate::{
@@ -178,13 +178,13 @@ impl Archive {
 	}
 
 	/// The review feed past `after`, `limit` at most: each review of a tracked place as it appears, goes and comes back.
-	pub async fn review_feed(&self, after: i64, limit: u32) -> eyre::Result<sa_core::feeds::ReviewPage> {
+	pub async fn review_feed(&self, after: i64, limit: u32) -> eyre::Result<sa_wire::feeds::ReviewPage> {
 		page(limit)?;
 		self.store()?.review_feed(after, limit).await
 	}
 
-	/// The GMB's reviews currently gone, newest first, [`sa_core::feeds::GONE_MAX`] at most.
-	pub async fn gone(&self, gmb: i64) -> eyre::Result<Vec<sa_core::feeds::GoneReview>> {
+	/// The GMB's reviews currently gone, newest first, [`sa_wire::feeds::GONE_MAX`] at most.
+	pub async fn gone(&self, gmb: i64) -> eyre::Result<Vec<sa_wire::feeds::GoneReview>> {
 		self.store()?.gone(gmb).await
 	}
 }
