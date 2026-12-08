@@ -378,59 +378,67 @@ impl Store {
 		Ok(())
 	}
 
-	/// What happened to a member's GMB before `before` (none: ever): its reviews' moves in the review feed, its appeals, its
-	/// tracked place's failed scans; newest first, whole UTC days, `EVENTS_PAGE` rows or one day at least.
-	pub async fn gmb_events(&self, member: PersonId, gmb: i64, before: Option<Timestamp>) -> eyre::Result<GmbEvents> {
-		self.check_gmb(member, gmb).await?;
-		const ROWS: &str = "SELECT * FROM (
-			SELECT f.at, CASE WHEN f.gone_at IS NOT NULL THEN 'gone'
+	/// What happened to the member's GMBs (`gmbs`, or every one) before `before` (none: ever): their reviews' moves in the
+	/// review feed, their appeals, their tracked places' failed scans; newest first, whole UTC days, `EVENTS_PAGE` rows or one
+	/// day at least.
+	pub async fn events(&self, member: PersonId, gmbs: Option<&[i64]>, before: Option<Timestamp>) -> eyre::Result<GmbEvents> {
+		for &gmb in gmbs.unwrap_or_default() {
+			self.check_gmb(member, gmb).await?;
+		}
+		let rows_of = format!(
+			"WITH g(id) AS ({MEMBERS_GMBS} AND (?2 IS NULL OR m.id IN (SELECT value FROM json_each(?2)))) SELECT * FROM (
+			SELECT f.gmb_id AS gmb, f.at, CASE WHEN f.gone_at IS NOT NULL THEN 'gone'
 			                  WHEN EXISTS (SELECT 1 FROM review_feed p WHERE p.review_id = f.review_id AND p.gmb_id = f.gmb_id AND p.seq < f.seq) THEN 'returned'
 			                  ELSE 'appeared' END AS kind,
 			       f.review_id, f.rating, f.author, NULL AS run, NULL AS error
-			FROM review_feed f WHERE f.gmb_id = ?1 AND f.at IS NOT NULL
+			FROM review_feed f WHERE f.gmb_id IN (SELECT id FROM g) AND f.at IS NOT NULL
 			UNION ALL
-			SELECT x.requested_at, 'reinstatement_set', r.source_review_id, r.rating, r.author, NULL, NULL
-			FROM reinstatements x JOIN reviews r ON r.id = x.review_id WHERE x.gmb_id = ?1
+			SELECT x.gmb_id, x.requested_at, 'reinstatement_set', r.source_review_id, r.rating, r.author, NULL, NULL
+			FROM reinstatements x JOIN reviews r ON r.id = x.review_id WHERE x.gmb_id IN (SELECT id FROM g)
 			UNION ALL
-			SELECT x.withdrawn_at, 'reinstatement_cleared', r.source_review_id, r.rating, r.author, NULL, NULL
-			FROM reinstatements x JOIN reviews r ON r.id = x.review_id WHERE x.gmb_id = ?1 AND x.withdrawn_at IS NOT NULL
+			SELECT x.gmb_id, x.withdrawn_at, 'reinstatement_cleared', r.source_review_id, r.rating, r.author, NULL, NULL
+			FROM reinstatements x JOIN reviews r ON r.id = x.review_id WHERE x.gmb_id IN (SELECT id FROM g) AND x.withdrawn_at IS NOT NULL
 			UNION ALL
-			SELECT u.finished_at, 'scan_failed', NULL, NULL, NULL, u.id, COALESCE(u.error, '')
-			FROM runs u JOIN tracks k ON k.target_id = u.target_id WHERE k.gmb_id = ?1 AND u.status = 'failed'
-		)";
-		type Row = (String, String, Option<String>, Option<i64>, Option<String>, Option<i64>, Option<String>);
+			SELECT k.gmb_id, u.finished_at, 'scan_failed', NULL, NULL, NULL, u.id, COALESCE(u.error, '')
+			FROM runs u JOIN tracks k ON k.target_id = u.target_id WHERE k.gmb_id IN (SELECT id FROM g) AND u.status = 'failed'
+		)"
+		);
+		type Row = (i64, String, String, Option<String>, Option<i64>, Option<String>, Option<i64>, Option<String>);
+		let gmbs = gmbs.map(|g| serde_json::to_string(g).expect("ids serialize"));
 		let before_s = before.map(fmt_ts);
-		let mut rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!("{ROWS} WHERE (?2 IS NULL OR at < ?2) ORDER BY at DESC LIMIT ?3")))
-			.bind(gmb)
+		let mut rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!("{rows_of} WHERE (?3 IS NULL OR at < ?3) ORDER BY at DESC LIMIT ?4")))
+			.bind(member.0)
+			.bind(&gmbs)
 			.bind(&before_s)
 			.bind(EVENTS_PAGE + 1)
 			.fetch_all(&self.pool)
 			.await
-			.wrap_err("loading a GMB's events")?;
+			.wrap_err("loading GMBs' events")?;
 		let day = |at: &str| at[..10].to_owned();
 		let next = match rows.len() > EVENTS_PAGE as usize {
 			false => None,
 			true => {
-				let last = day(&rows[EVENTS_PAGE as usize - 1].0);
-				rows.retain(|r| day(&r.0) != last);
+				let last = day(&rows[EVENTS_PAGE as usize - 1].1);
+				rows.retain(|r| day(&r.1) != last);
 				let start = format!("{last}T00:00:00Z");
 				if rows.is_empty() {
-					rows = sqlx::query_as(sqlx::AssertSqlSafe(format!("{ROWS} WHERE (?2 IS NULL OR at < ?2) AND at >= ?3 ORDER BY at DESC")))
-						.bind(gmb)
+					rows = sqlx::query_as(sqlx::AssertSqlSafe(format!("{rows_of} WHERE (?3 IS NULL OR at < ?3) AND at >= ?4 ORDER BY at DESC")))
+						.bind(member.0)
+						.bind(&gmbs)
 						.bind(&before_s)
 						.bind(&start)
 						.fetch_all(&self.pool)
 						.await
-						.wrap_err("loading a GMB's day of events")?;
+						.wrap_err("loading GMBs' day of events")?;
 					Some(start)
 				} else {
-					Some(format!("{}T00:00:00Z", day(&rows.last().expect("kept a day").0)))
+					Some(format!("{}T00:00:00Z", day(&rows.last().expect("kept a day").1)))
 				}
 			}
 		};
 		let events = rows
 			.into_iter()
-			.map(|(at, kind, review_id, rating, author, run, error)| {
+			.map(|(gmb, at, kind, review_id, rating, author, run, error)| {
 				let review = || -> eyre::Result<ReviewRef> {
 					Ok(ReviewRef {
 						review_id: review_id.clone().ok_or_else(|| eyre::eyre!("{kind} at {at} names no review"))?,
@@ -451,7 +459,7 @@ impl Store {
 					},
 					other => unreachable!("selected kinds only, not {other}"),
 				};
-				Ok(GmbEvent { at, what })
+				Ok(GmbEvent { gmb, at, what })
 			})
 			.collect::<eyre::Result<_>>()?;
 		Ok(GmbEvents { events, next })

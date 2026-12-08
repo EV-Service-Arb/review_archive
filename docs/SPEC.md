@@ -338,8 +338,8 @@ publishes. Ops alerts stay on Discord.
   to 4096, an ellipsis marking the cut.
 - `review_feed(seq, review_id, gmb_id, rating, text, first_seen, gone_at, at, author)`: written in the
   transaction of a `review.new`, `review.gone` or `review.reappeared` (a first scan's too), a row
-  per GMB tracking the place, the review as it is then, `at` the move's time; never pruned. A GMB's
-  log (`GET /me/gmbs/{gmb}/events`) reads its moves from it. A review without stars has
+  per GMB tracking the place, the review as it is then, `at` the move's time; never pruned. GMBs'
+  logs (`GET /me/events`) read their moves from it. A review without stars has
   none. `GET /api/conductor/reviews?after=&limit=` (1–500) is that feed, `sa_wire::feeds::ReviewPage`.
 - `GET /api/conductor/gmbs/{gmb}/gone`: the reviews gone now from the place a GMB tracks, newest gone first, 100 at most
   (`sa_wire::feeds::{GoneReview, GONE_MAX}`), `captured` by a corrupted capture too, each with the GMB's open appeal's

@@ -773,7 +773,7 @@ pub struct Board {
 	pub reinstating: Vec<BoardCard>,
 }
 
-/// `GET /me/gmbs/{gmb}/events`.
+/// `GET /me/events`.
 #[skip_serializing_none]
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
@@ -781,9 +781,11 @@ pub struct Board {
 pub struct EventsQuery {
 	/// RFC 3339: what happened before it; absent, up to now.
 	pub before: Option<String>,
+	/// The conductor's ids of the GMBs, separated by commas, or `*`; absent, every one of the member's. Empty, none.
+	pub gmbs: Option<String>,
 }
 
-/// What happened to a GMB's reviews and scans, newest first, in whole UTC days.
+/// What happened to GMBs' reviews and scans, newest first, in whole UTC days.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct GmbEvents {
@@ -797,6 +799,8 @@ pub struct GmbEvents {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct GmbEvent {
+	/// The conductor's id of the GMB it happened to.
+	pub gmb: i64,
 	/// When.
 	pub at: String,
 	/// What.

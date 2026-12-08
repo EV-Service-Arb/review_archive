@@ -131,10 +131,9 @@ DELETE /webhooks/{id}                                  archive:operate
 GET    /layouts/{dock}
 PUT    /layouts/{dock}/{band}                          archive:operate
 GET    /me
-GET    /me/{overview,gmbs,settings,stick}
+GET    /me/{overview,gmbs,settings,stick,events}
 PATCH  /me/settings
 DELETE /me/settings
-GET    /me/gmbs/{gmb}/events
 PATCH  /me/gmbs/{gmb}/tracks/{target}
 POST   /me/gmbs/{gmb}/tracks/{target}/relink
 POST   /me/gmbs/{gmb}/tracks/{target}/scan             spends

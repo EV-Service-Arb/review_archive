@@ -6,8 +6,8 @@ use jiff::Timestamp;
 use review_archive_core::{
 	PersonId, Rejected, ReviewId, TargetId,
 	dto::{
-		Board, ChargePage, GmailOverview, GmbEvents, JobKind, MAX_PAGE, MyGmbs, OnGoogle, ReinstatementDto, RunDto, RunsQuery, Settings, SettingsPatch, Snapshot, StickQuery, StickReport,
-		TargetDto, TrackPatch, UsagePage,
+		Board, ChargePage, EventsQuery, GmailOverview, GmbEvents, JobKind, MAX_PAGE, MyGmbs, OnGoogle, ReinstatementDto, RunDto, RunsQuery, Settings, SettingsPatch, Snapshot, StickQuery,
+		StickReport, TargetDto, TrackPatch, UsagePage,
 	},
 	parse_interval,
 	walks::FIRST_SCREEN,
@@ -93,24 +93,20 @@ impl Archive {
 		self.runs(target, q).await
 	}
 
-	/// What happened to a GMB's reviews and scans before `before` (RFC 3339; absent, now): whole days, newest first.
-	pub async fn gmb_events(&self, member: PersonId, gmb: i64, before: Option<&str>) -> eyre::Result<GmbEvents> {
-		let before = before.map(|s| s.parse::<Timestamp>().map_err(|e| Rejected::invalid(format!("before {s:?}: {e}")))).transpose()?;
-		self.store()?.gmb_events(member, gmb, before).await
+	/// What happened to the member's GMBs' reviews and scans, of all of them or those `q` names, before its `before`
+	/// (RFC 3339; absent, now): whole days, newest first.
+	pub async fn events(&self, member: PersonId, q: &EventsQuery) -> eyre::Result<GmbEvents> {
+		let before = q
+			.before
+			.as_deref()
+			.map(|s| s.parse::<Timestamp>().map_err(|e| Rejected::invalid(format!("before {s:?}: {e}"))))
+			.transpose()?;
+		self.store()?.events(member, named(q.gmbs.as_deref())?.as_deref(), before).await
 	}
 
 	/// How the reviews of the member's GMBs' places stick: of all of them, or those `q` names.
 	pub async fn stick(&self, member: PersonId, q: &StickQuery) -> eyre::Result<StickReport> {
-		let gmbs = match q.gmbs.as_deref() {
-			None | Some("*") => None,
-			Some("") => Some(Vec::new()),
-			Some(ids) => Some(
-				ids.split(',')
-					.map(|id| id.parse::<i64>().map_err(|e| Rejected::invalid(format!("gmbs {ids:?}: {id:?}: {e}"))))
-					.collect::<Result<Vec<_>, _>>()?,
-			),
-		};
-		self.store()?.stick(member, gmbs.as_deref()).await
+		self.store()?.stick(member, named(q.gmbs.as_deref())?.as_deref()).await
 	}
 
 	/// Records that the review's reinstatement was asked of Google, now.
@@ -195,4 +191,17 @@ fn page(limit: u32) -> Result<(), Rejected> {
 		true => Ok(()),
 		false => Err(Rejected::invalid(format!("limit is 1 to {MAX_PAGE}, not {limit}"))),
 	}
+}
+
+/// A query's `gmbs`: absent or `*`, every one of the member's (`None`); empty, none.
+fn named(gmbs: Option<&str>) -> Result<Option<Vec<i64>>, Rejected> {
+	Ok(match gmbs {
+		None | Some("*") => None,
+		Some("") => Some(Vec::new()),
+		Some(ids) => Some(
+			ids.split(',')
+				.map(|id| id.parse::<i64>().map_err(|e| Rejected::invalid(format!("gmbs {ids:?}: {id:?}: {e}"))))
+				.collect::<Result<Vec<_>, _>>()?,
+		),
+	})
 }

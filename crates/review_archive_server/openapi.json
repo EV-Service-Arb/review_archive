@@ -461,15 +461,21 @@
           "at": {
             "description": "When.",
             "type": "string"
+          },
+          "gmb": {
+            "description": "The conductor's id of the GMB it happened to.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
+          "gmb",
           "at"
         ],
         "type": "object"
       },
       "GmbEvents": {
-        "description": "What happened to a GMB's reviews and scans, newest first, in whole UTC days.",
+        "description": "What happened to GMBs' reviews and scans, newest first, in whole UTC days.",
         "properties": {
           "events": {
             "description": "Newest first.",
@@ -3052,6 +3058,158 @@
         }
       }
     },
+    "/me/events": {
+      "get": {
+        "operationId": "my_events",
+        "parameters": [
+          {
+            "description": "RFC 3339: what happened before it; absent, up to now.",
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "RFC 3339: what happened before it; absent, up to now.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": "form"
+          },
+          {
+            "description": "The conductor's ids of the GMBs, separated by commas, or `*`; absent, every one of the member's. Empty, none.",
+            "in": "query",
+            "name": "gmbs",
+            "schema": {
+              "description": "The conductor's ids of the GMBs, separated by commas, or `*`; absent, every one of the member's. Empty, none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GmbEvents"
+                }
+              }
+            },
+            "description": "What happened to GMBs' reviews and scans, newest first, in whole UTC days."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`, `invalid`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthenticated`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`, `unclaimable`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`timed_out`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`conflict`"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`busy`"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`internal`"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`places_refused`"
+          }
+        },
+        "summary": "What happened to the member's GMBs' reviews and scans, each event naming its GMB: reviews that appeared, went (suspended with 5 stars, else removed) or returned, appeals asked and withdrawn, failed scans of their places. Whole UTC days, newest first; `next` pages back. A GMB named that is not the member's is a 404.",
+        "tags": [
+          "http"
+        ],
+        "x-errors": {
+          "bad_request": 400,
+          "busy": 429,
+          "conflict": 409,
+          "forbidden": 403,
+          "internal": 500,
+          "invalid": 400,
+          "not_found": 404,
+          "places_refused": 502,
+          "timed_out": 408,
+          "unauthenticated": 401,
+          "unclaimable": 403
+        }
+      }
+    },
     "/me/gmbs": {
       "get": {
         "operationId": "my_gmbs",
@@ -3162,157 +3320,6 @@
           "http"
         ],
         "x-errors": {
-          "busy": 429,
-          "conflict": 409,
-          "forbidden": 403,
-          "internal": 500,
-          "invalid": 400,
-          "not_found": 404,
-          "places_refused": 502,
-          "timed_out": 408,
-          "unauthenticated": 401,
-          "unclaimable": 403
-        }
-      }
-    },
-    "/me/gmbs/{gmb}/events": {
-      "get": {
-        "operationId": "gmb_events",
-        "parameters": [
-          {
-            "description": "The conductor's id of the member's GMB.",
-            "in": "path",
-            "name": "gmb",
-            "required": true,
-            "schema": {
-              "description": "The conductor's id of the member's GMB.",
-              "format": "int64",
-              "type": "integer"
-            },
-            "style": "simple"
-          },
-          {
-            "description": "RFC 3339: what happened before it; absent, up to now.",
-            "in": "query",
-            "name": "before",
-            "schema": {
-              "description": "RFC 3339: what happened before it; absent, up to now.",
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "style": "form"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GmbEvents"
-                }
-              }
-            },
-            "description": "What happened to a GMB's reviews and scans, newest first, in whole UTC days."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`bad_request`, `invalid`"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`unauthenticated`"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`forbidden`, `unclaimable`"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`not_found`"
-          },
-          "408": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`timed_out`"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`conflict`"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`busy`"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`internal`"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`places_refused`"
-          }
-        },
-        "summary": "What happened to the GMB's reviews and scans: reviews that appeared, went (suspended with 5 stars, else removed) or returned, appeals asked and withdrawn, failed scans of its place. Whole UTC days, newest first; `next` pages back.",
-        "tags": [
-          "http"
-        ],
-        "x-errors": {
-          "bad_request": 400,
           "busy": 429,
           "conflict": 409,
           "forbidden": 403,

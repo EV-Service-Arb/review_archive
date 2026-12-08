@@ -89,27 +89,29 @@ impl Client {
 		Ok(res.json().await?)
 	}
 
+	/// What happened to the member's GMBs' reviews and scans, each event naming its GMB: reviews that appeared, went (suspended with 5 stars, else removed) or returned, appeals asked and withdrawn, failed scans of their places. Whole UTC days, newest first; `next` pages back. A GMB named that is not the member's is a 404.
+	///
+	/// `GET /me/events`
+	pub async fn my_events(&self, before: Option<&str>, gmbs: Option<&str>) -> Result<review_archive_core::dto::GmbEvents, Error> {
+		let req = self.request(reqwest::Method::GET, "/me/events")?.query(&{
+			#[derive(serde::Serialize)]
+			struct Query<'a> {
+				#[serde(skip_serializing_if = "Option::is_none")]
+				before: Option<&'a str>,
+				#[serde(skip_serializing_if = "Option::is_none")]
+				gmbs: Option<&'a str>,
+			}
+			Query { before, gmbs }
+		});
+		let res = Self::send(req).await?;
+		Ok(res.json().await?)
+	}
+
 	/// The archive's tag on each of the member's GMBs, for the conductor's page.
 	///
 	/// `GET /me/gmbs`
 	pub async fn my_gmbs(&self) -> Result<review_archive_core::dto::MyGmbs, Error> {
 		let req = self.request(reqwest::Method::GET, "/me/gmbs")?;
-		let res = Self::send(req).await?;
-		Ok(res.json().await?)
-	}
-
-	/// What happened to the GMB's reviews and scans: reviews that appeared, went (suspended with 5 stars, else removed) or returned, appeals asked and withdrawn, failed scans of its place. Whole UTC days, newest first; `next` pages back.
-	///
-	/// `GET /me/gmbs/{gmb}/events`
-	pub async fn gmb_events(&self, gmb: i64, before: Option<&str>) -> Result<review_archive_core::dto::GmbEvents, Error> {
-		let req = self.request(reqwest::Method::GET, &format!("/me/gmbs/{}/events", gmb))?.query(&{
-			#[derive(serde::Serialize)]
-			struct Query<'a> {
-				#[serde(skip_serializing_if = "Option::is_none")]
-				before: Option<&'a str>,
-			}
-			Query { before }
-		});
 		let res = Self::send(req).await?;
 		Ok(res.json().await?)
 	}

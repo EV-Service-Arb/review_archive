@@ -568,7 +568,7 @@ async fn every_route_but_health_wants_an_assertion() {
 		("GET", "/me"),
 		("GET", "/me/overview"),
 		("GET", "/me/gmbs"),
-		("GET", "/me/gmbs/1/events"),
+		("GET", "/me/events"),
 		("PATCH", "/me/gmbs/1/tracks/1"),
 		("GET", "/me/gmbs/1/tracks/1/board"),
 		("PUT", "/me/gmbs/1/reinstatements/1"),
@@ -1465,7 +1465,7 @@ async fn a_reinstatement_is_asked_withdrawn_and_answered_by_a_scan() {
 	assert!(back.reinstatement.as_ref().unwrap().reinstated_at.is_some(), "the badge: reinstated after its appeal");
 
 	use review_archive::core::dto::Happened as H;
-	let events = alice.gmb_events(g, None).await.unwrap();
+	let events = alice.my_events(None, Some(&g.to_string())).await.unwrap();
 	assert_eq!(events.next, None, "one page holds them all");
 	let mut seen = events
 		.events
@@ -1496,7 +1496,10 @@ async fn a_reinstatement_is_asked_withdrawn_and_answered_by_a_scan() {
 	.map(|(k, r)| (k, r.to_owned()));
 	assert_eq!(seen, want, "every move of its reviews and appeals, once");
 	assert!(events.events.windows(2).all(|w| w[0].at >= w[1].at), "newest first");
-	assert_eq!(e.member(BOB).gmb_events(g, None).await.unwrap_err().status(), Some(StatusCode::NOT_FOUND));
+	assert!(events.events.iter().all(|e| e.gmb == g), "each names its GMB");
+	assert_eq!(alice.my_events(None, None).await.unwrap(), events, "every GMB of hers is this one");
+	assert_eq!(e.member(BOB).my_events(None, Some(&g.to_string())).await.unwrap_err().status(), Some(StatusCode::NOT_FOUND));
+	assert!(e.member(BOB).my_events(None, None).await.unwrap().events.is_empty(), "never another member's");
 	e.server.abort();
 }
 
