@@ -392,7 +392,7 @@ The crate is usable without the server, inside other systems, at the low level:
 
 ## Repo conventions
 
-Follow `gmaps_optimal_placement` / `aquafix`: edition 2024, nightly via
+Follow `gmaps_scan` / `aquafix`: edition 2024, nightly via
 `v_flakes` (`github:valeratrades/v_flakes?ref=v1.6`), `eyre` + `color-eyre`, the
 same `rustfmt.toml`, `v_flakes.github` generated workflows, container via
 `v_flakes.container.implement` (mount `/data`, `healthPath = "/health"`,
