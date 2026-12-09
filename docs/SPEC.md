@@ -393,7 +393,7 @@ The crate is usable without the server, inside other systems, at the low level:
 ## Repo conventions
 
 Follow `gmaps_scan` / `aquafix`: edition 2024, nightly via
-`v_flakes` (`github:valeratrades/v_flakes?ref=v1.6`), `eyre` + `color-eyre`, the
+`v_flakes` (`github:EV-Main/v_flakes?ref=v1.6`), `eyre` + `color-eyre`, the
 same `rustfmt.toml`, `v_flakes.github` generated workflows, container via
 `v_flakes.container.implement` (mount `/data`, `healthPath = "/health"`,
 `chromium` in the image) and `github.containerRelease = { }` (the image path is derived from the repo: `ghcr.io/ev-service-arb/review_archive`).
