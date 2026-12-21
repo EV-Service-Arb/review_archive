@@ -241,6 +241,9 @@ impl Store {
 					gmbs,
 					photo,
 					tier: tier.map(|t| t.parse()).transpose().wrap_err_with(|| format!("note {seq}'s tier"))?,
+					person: None,
+					step: None,
+					settles: vec![],
 				};
 				note.check(sa_auth::Service::ReviewArchive)?;
 				Ok(note)
