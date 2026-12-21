@@ -1909,8 +1909,9 @@ async fn the_conductor_pulls_alerts_on_tracked_places() {
 	);
 	assert!(all.iter().all(|n| n.link == Some(format!("/?gmb={}&tab=reviews", n.gmbs[0])) && n.tier.is_none()));
 	let gone = &all[1];
-	assert!(gone.text.text.starts_with("Review removed · "), "{:?}", gone.text);
-	assert!(gone.text.text.contains("author r1"), "{:?}", gone.text);
+	assert!(gone.text[sa_alerts::Locale::En].text.starts_with("Review removed · "), "{:?}", gone.text);
+	assert!(gone.text[sa_alerts::Locale::Ru].text.starts_with("Отзыв удалён · "), "{:?}", gone.text);
+	assert!(gone.text.iter().all(|text| text.text.contains("author r1")), "{:?}", gone.text);
 	assert_eq!(
 		e.archive.store().unwrap().delivery_counts(hook.id).await.unwrap(),
 		(4, 0, 0),
@@ -1951,7 +1952,7 @@ async fn low_stars_are_important() {
 		.await
 		.notes
 		.iter()
-		.map(|n| (n.text.text.lines().skip(1).collect::<Vec<_>>().join(" "), n.tier))
+		.map(|n| (n.text[sa_alerts::Locale::En].text.lines().skip(1).collect::<Vec<_>>().join(" "), n.tier))
 		.collect();
 	got[..3].sort_by(|a, b| a.0.cmp(&b.0));
 	got[3..].sort_by(|a, b| a.0.cmp(&b.0));

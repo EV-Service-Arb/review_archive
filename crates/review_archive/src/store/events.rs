@@ -11,7 +11,7 @@ use review_archive_core::{
 	dto::{Event, EventPayload},
 	fmt_ts,
 };
-use sa_alerts::{Note, NotePage, NoteText, Rule, Tier};
+use sa_alerts::{Locale, Localized, Note, NotePage, NoteText, Rule, Tier};
 use sa_wire::feeds::{Review, ReviewPage};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
@@ -142,7 +142,8 @@ impl Emitter {
 			.fetch_one(&mut *tx)
 			.await
 			.wrap_err("loading the event's place")?;
-		let (text, photo) = render(payload, &label);
+		let photo = photo(payload);
+		let text = Localized::of(|locale| render(payload, &label, locale, photo.is_some()));
 		sqlx::query("INSERT INTO alert_notes (id, rule, text, photo, gmbs, created_at, tier) VALUES (?, ?, ?, ?, ?, ?, ?)")
 			.bind(Uuid::new_v4().as_bytes().as_slice())
 			.bind(rule(payload.event).as_ref())
@@ -168,15 +169,28 @@ fn rule(event: Event) -> Rule {
 	}
 }
 
-/// What an owner reads: what happened, where, and the review as it is now; a removed review's
-/// first capture as its photo. Reviews are public, so there is no private-chat variant.
-fn render(p: &EventPayload, label: &str) -> (NoteText, Option<String>) {
-	let headline = match p.event {
-		Event::ReviewNew => "New review",
-		Event::ReviewChanged => "Review edited",
-		Event::ReviewGone => "Review removed",
-		Event::ReviewReappeared => "Review back",
-		Event::RunFailed => "Scan failed",
+/// A removed review's first capture.
+fn photo(p: &EventPayload) -> Option<String> {
+	match (p.event, p.review.as_ref().and_then(|r| r.capture_sha256.as_deref())) {
+		(Event::ReviewGone, Some(sha)) => Some(format!("{}/{sha}.png", sa_wire::feeds::CAPTURES)),
+		_ => None,
+	}
+}
+
+/// What an owner reads in `locale`: what happened, where, and the review as it is now; a caption
+/// when it goes under a photo. Reviews are public, so there is no private-chat variant.
+fn render(p: &EventPayload, label: &str, locale: Locale, caption: bool) -> NoteText {
+	let headline = match (p.event, locale) {
+		(Event::ReviewNew, Locale::En) => "New review",
+		(Event::ReviewNew, Locale::Ru) => "Новый отзыв",
+		(Event::ReviewChanged, Locale::En) => "Review edited",
+		(Event::ReviewChanged, Locale::Ru) => "Отзыв изменён",
+		(Event::ReviewGone, Locale::En) => "Review removed",
+		(Event::ReviewGone, Locale::Ru) => "Отзыв удалён",
+		(Event::ReviewReappeared, Locale::En) => "Review back",
+		(Event::ReviewReappeared, Locale::Ru) => "Отзыв вернулся",
+		(Event::RunFailed, Locale::En) => "Scan failed",
+		(Event::RunFailed, Locale::Ru) => "Скан не удался",
 	};
 	let mut text = format!("{headline} · {label}");
 	if let Some(r) = &p.review {
@@ -189,13 +203,9 @@ fn render(p: &EventPayload, label: &str) -> (NoteText, Option<String>) {
 	if let Some(e) = p.run.as_ref().and_then(|r| r.error.as_deref()) {
 		text.push_str(&format!("\n{e}"));
 	}
-	let photo = match (p.event, p.review.as_ref().and_then(|r| r.capture_sha256.as_deref())) {
-		(Event::ReviewGone, Some(sha)) => Some(format!("{}/{sha}.png", sa_wire::feeds::CAPTURES)),
-		_ => None,
-	};
-	let text = truncate(text, if photo.is_some() { CAPTION_MAX } else { MESSAGE_MAX });
+	let text = truncate(text, if caption { CAPTION_MAX } else { MESSAGE_MAX });
 	let bold = serde_json::json!({"type": "bold", "offset": 0, "length": headline.encode_utf16().count()});
-	(NoteText { text, entities: vec![bold] }, photo)
+	NoteText { text, entities: vec![bold] }
 }
 
 /// At most `max` UTF-16 code units, an ellipsis included when cut.

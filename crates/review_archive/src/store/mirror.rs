@@ -223,6 +223,7 @@ impl Store {
 					units,
 					// a walk is charged through the charge feed, to its payers: none of its uses is charged as taken
 					user: None,
+					start: None,
 				})
 			})
 			.collect::<eyre::Result<Vec<_>>>()?;
