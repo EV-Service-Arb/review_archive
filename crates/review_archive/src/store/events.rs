@@ -12,7 +12,7 @@ use review_archive_core::{
 	fmt_ts,
 };
 use sa_alerts::{Locale, Localized, Note, NotePage, NoteText, Rule, Tier};
-use sa_wire::feeds::{Review, ReviewPage};
+use sa_wire::feeds::{Profile, ProfilePage, Review, ReviewPage};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
@@ -291,6 +291,32 @@ impl Store {
 		Ok(ReviewPage {
 			next: reviews.last().map_or(after, |r| r.seq),
 			reviews,
+		})
+	}
+
+	/// The profile feed past `after`, `limit` rows at most.
+	pub async fn profile_feed(&self, after: i64, limit: u32) -> eyre::Result<ProfilePage> {
+		let rows: Vec<(i64, i64, String, String, Option<String>)> = sqlx::query_as("SELECT seq, gmb_id, seen_at, lang, header FROM profile_feed WHERE seq > ? ORDER BY seq LIMIT ?")
+			.bind(after)
+			.bind(limit)
+			.fetch_all(&self.pool)
+			.await
+			.wrap_err("reading the profile feed")?;
+		let profiles = rows
+			.into_iter()
+			.map(|(seq, gmb_id, seen_at, lang, header)| {
+				Ok(Profile {
+					seen_at: parse_ts(&seen_at)?,
+					header: header.as_deref().map(serde_json::from_str).transpose().wrap_err_with(|| format!("profile feed {seq}'s header"))?,
+					seq,
+					gmb_id,
+					lang,
+				})
+			})
+			.collect::<eyre::Result<Vec<_>>>()?;
+		Ok(ProfilePage {
+			next: profiles.last().map_or(after, |p| p.seq),
+			profiles,
 		})
 	}
 

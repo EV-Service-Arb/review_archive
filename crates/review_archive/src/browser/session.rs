@@ -67,8 +67,7 @@ pub(crate) struct Opened {
 	pub sorted: bool,
 	pub total: Option<u64>,
 	pub rating: Option<f64>,
-	pub name: String,
-	pub address: Option<String>,
+	pub header: review_archive_core::Header,
 	pub post: Option<parse::Post>,
 }
 
@@ -167,7 +166,7 @@ impl Page<'_> {
 		self.wait_for_any(sel::SIGNED_OUT).await
 	}
 
-	/// Opens the place, reads its name, address and the owner's latest post off its overview, and opens its review
+	/// Opens the place, reads its header and the owner's latest post off its overview, and opens its review
 	/// list sorted newest first. `Err`: the walk is already over — the place has no reviews,
 	/// or `policy` does not want them read.
 	pub(crate) async fn open_reviews(&mut self, place_id: &str, lang: &str, policy: &mut dyn WalkPolicy, meter: &mut Meter) -> Result<Result<Opened, Walked>, SessionError> {
@@ -183,24 +182,23 @@ impl Page<'_> {
 			return Err(SessionError::new_signed_out());
 		}
 		let post = parse::owner_post(&self.eval::<String>(js::FIRST_HTML, sel::OWNER_POST).await?);
-		let name = parse::place_name(&self.eval::<String>(js::FIRST_HTML, sel::PLACE_TITLE).await?);
-		let address = parse::place_address(&self.eval::<String>(js::FIRST_HTML, sel::PLACE_ADDRESS).await?);
+		let header = parse::header(&self.eval::<String>(js::FIRST_HTML, sel::PLACE_PANEL).await?);
 		if !has_reviews_tab {
 			if self.eval::<bool>(js::HAS_TEXT, sel::LIMITED_VIEW_TEXT).await? {
 				return Err(SessionError::new_limited_view());
 			}
 			// no place panel at all: Google does not know the id, whatever its markup is now
-			let Some(name) = name else {
+			let Some(header) = header else {
 				return Err(SessionError::new_place_not_found(place_id.to_owned()));
 			};
 			// The place rendered, and has no star average: nobody has reviewed it yet.
 			if !self.eval::<bool>(js::ANY, sel::RATING_SUMMARY).await? {
 				tracing::info!(place_id, "the place has no reviews");
-				return Ok(Err(Walked::empty(url, name, address, post)));
+				return Ok(Err(Walked::empty(url, header, post)));
 			}
 			return Err(markup_changed("waiting for the reviews tab", sel::REVIEWS_TAB));
 		}
-		let name = name.ok_or_else(|| markup_changed("reading the place's name", sel::PLACE_TITLE))?;
+		let header = header.ok_or_else(|| markup_changed("reading the place's name", sel::PLACE_TITLE))?;
 		meter.spend(WalkStep::Reviews);
 		if !self.click_first(sel::REVIEWS_TAB).await? {
 			return Err(markup_changed("clicking the reviews tab", sel::REVIEWS_TAB));
@@ -208,7 +206,7 @@ impl Page<'_> {
 		if !self.wait_for_any(&[sel::CARD]).await? {
 			if self.histogram().await?.is_some_and(|h| h.iter().sum::<u64>() == 0) {
 				tracing::info!(place_id, "the review list is empty");
-				return Ok(Err(Walked::empty(url, name, address, post)));
+				return Ok(Err(Walked::empty(url, header, post)));
 			}
 			return Err(markup_changed("waiting for the review list", &[sel::CARD]));
 		}
@@ -220,7 +218,7 @@ impl Page<'_> {
 		});
 		if !policy.wants_list(total) {
 			tracing::info!(place_id, ?total, "the review count is the last scan's, and accounted for; the list is not read");
-			return Ok(Err(Walked::unchanged(self.tab.url(), name, address, total, rating, post)));
+			return Ok(Err(Walked::unchanged(self.tab.url(), header, total, rating, post)));
 		}
 
 		if !self.wait_for_any(sel::SORT_BUTTON).await? {
@@ -239,8 +237,7 @@ impl Page<'_> {
 			sorted,
 			total,
 			rating,
-			name,
-			address,
+			header,
 			post,
 		}))
 	}
@@ -408,8 +405,7 @@ impl Page<'_> {
 			sorted: opened.sorted,
 			total: opened.total,
 			rating: opened.rating,
-			name: opened.name,
-			address: opened.address,
+			header: opened.header,
 			post: opened.post,
 		})
 	}

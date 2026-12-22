@@ -117,6 +117,10 @@ impl Recorder<'_> {
 				};
 				self.store.fail_run(end, (self.now)()).await?;
 				#[cfg(feature = "maps")]
+				if matches!(e.downcast_ref::<crate::SessionError>(), Some(crate::SessionError::PlaceNotFound { .. })) {
+					self.store.place_missing(target.id, (self.now)()).await?;
+				}
+				#[cfg(feature = "maps")]
 				if crate::remedy(&e) == crate::Remedy::Pause {
 					let reason = e
 						.downcast_ref::<crate::SessionError>()
@@ -146,8 +150,7 @@ impl Recorder<'_> {
 					rating: scan.rating,
 					deepest: scan.deepest,
 					post: scan.post.as_ref(),
-					name: scan.name.as_deref(),
-					address: scan.address.as_deref(),
+					header: scan.header.as_ref(),
 					ad_hoc: source.ad_hoc(),
 					baseline: known.initial,
 					scanner_version: SCANNER_VERSION,

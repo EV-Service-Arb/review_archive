@@ -65,8 +65,7 @@ fn complete(reviews: Vec<Observed>) -> Result<Scan, String> {
 		rating: None,
 		deepest: false,
 		post: None,
-		name: None,
-		address: None,
+		header: None,
 	})
 }
 

@@ -216,16 +216,24 @@ fn owner_posts() {
 }
 
 #[test]
-fn place_names() {
-	assert_eq!(parse::place_name(&html("maps_en_overview_no_post.html")).as_deref(), Some("ClearDrain Plumber Mississauga"));
-	assert_eq!(
-		parse::place_name(&html("maps_fr_limited_view.html")).as_deref(),
-		Some("Tour Eiffel"),
-		"not the sponsored heading beside it"
-	);
-	assert_eq!(
-		parse::place_address(&html("maps_en_overview_no_post.html")).as_deref(),
-		Some("1815 Lakeshore Rd W, Mississauga, ON L5J 1J6, Canada")
-	);
-	assert_eq!(parse::place_address(&html("maps_fr_limited_view.html")).as_deref(), Some("Av. Gustave Eiffel, 75007 Paris"));
+fn headers() {
+	let fr = parse::header(&html("maps_fr_limited_view.html")).expect("the overview names it");
+	assert_eq!(fr.name, "Tour Eiffel", "not the sponsored heading beside it");
+	assert_eq!(fr.address.as_deref(), Some("Av. Gustave Eiffel, 75007 Paris"));
+	assert_eq!(parse::header("<div role=\"main\"></div>"), None, "no name, no header");
+	insta::assert_yaml_snapshot!(parse::header(&html("maps_en_overview_no_post.html")), @r#"
+	name: ClearDrain Plumber Mississauga
+	category: Plumber
+	address: "1815 Lakeshore Rd W, Mississauga, ON L5J 1J6, Canada"
+	phone: +1 647-699-5044
+	website: "http://cleardrainplumbermississauga.ca/"
+	hours:
+	  - "Friday, Open 24 hours"
+	  - "Monday, Open 24 hours"
+	  - "Saturday, Open 24 hours"
+	  - "Sunday, Open 24 hours"
+	  - "Thursday, Open 24 hours"
+	  - "Tuesday, Open 24 hours"
+	  - "Wednesday, Open 24 hours"
+	"#);
 }

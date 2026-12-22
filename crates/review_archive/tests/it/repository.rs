@@ -10,7 +10,7 @@ use jiff::Timestamp;
 use review_archive::{
 	config::Defaults,
 	core::{
-		Capture, Coverage, Known, Observed, ReviewId, Scan, Target, TargetId, TargetKind, Warning,
+		Capture, Coverage, Header, Known, Observed, ReviewId, Scan, Target, TargetId, TargetKind, Warning,
 		dto::{RunStatus, TargetPatch},
 		maps::{NewestFirst, WalkPolicy},
 		schedule::Schedule,
@@ -122,8 +122,7 @@ fn scan(reviews: Vec<Observed>, coverage: Coverage) -> Result<Scan, String> {
 		rating: None,
 		deepest: false,
 		post: None,
-		name: None,
-		address: None,
+		header: None,
 	})
 }
 
@@ -287,8 +286,7 @@ async fn failures_are_runs_and_back_off() {
 		rating: None,
 		deepest: false,
 		post: None,
-		name: None,
-		address: None,
+		header: None,
 	}));
 	let s = e.archive().run(&src, &e.target).await.unwrap();
 	assert_eq!(s.status, RunStatus::Partial);
@@ -406,8 +404,7 @@ fn cut(reviews: Vec<Observed>, cut_after: Option<&str>) -> Result<Scan, String> 
 		rating: None,
 		deepest: false,
 		post: None,
-		name: None,
-		address: None,
+		header: None,
 	})
 }
 
@@ -664,8 +661,14 @@ async fn a_scan_names_its_place() {
 
 	let named = |name: &str, address: Option<&str>| {
 		Ok(Scan {
-			name: Some(name.into()),
-			address: address.map(Into::into),
+			header: Some(Header {
+				name: name.into(),
+				category: None,
+				address: address.map(Into::into),
+				phone: None,
+				website: None,
+				hours: vec![],
+			}),
 			..cut(vec![], None).unwrap()
 		})
 	};

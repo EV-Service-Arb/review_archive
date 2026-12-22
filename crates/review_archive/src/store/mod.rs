@@ -37,7 +37,7 @@ use review_archive_core::{
 	schedule::{Breaker, LastRun, Schedule},
 	walks::{Meter, WalkStep},
 };
-use sa_wire::prices::Item;
+use sa_wire::{feeds::Header, prices::Item};
 use sqlx::{
 	FromRow, SqliteConnection, Transaction,
 	sqlite::{Sqlite, SqliteConnectOptions, SqliteJournalMode},
@@ -310,6 +310,13 @@ impl Store {
 		Ok(())
 	}
 
+	/// Maps showed no place for the target's id: its GMBs' profile feed says so.
+	pub(crate) async fn place_missing(&self, target: TargetId, now: Timestamp) -> eyre::Result<()> {
+		let mut tx = self.write().await?;
+		profile_feed(&mut tx, target, None, &fmt_ts(now)).await?;
+		tx.commit().await.wrap_err("committing a place not found")
+	}
+
 	/// Records a run that stored nothing (and its job): `run.failed` goes out.
 	pub async fn fail_run(&self, end: RunEnd<'_>, now: Timestamp) -> eyre::Result<()> {
 		let mut tx = self.write().await?;
@@ -442,15 +449,16 @@ impl Store {
 		let mut tx = self.write().await?;
 		let mut emitter = events::Emitter::load(&mut tx, now, scan.baseline).await?;
 		let mut seen: Vec<(usize, ReviewId)> = Vec::with_capacity(plan.seen());
-		// a name means the overview was read, and an address missing from it is gone; first, so the alerts name the place as it is now
-		if let Some(name) = scan.name {
+		// a header means the overview was read, and an address missing from it is gone; first, so the alerts name the place as it is now
+		if let Some(h) = scan.header {
 			sqlx::query("UPDATE targets SET name = ?, address = ? WHERE id = ?")
-				.bind(name)
-				.bind(scan.address)
+				.bind(&h.name)
+				.bind(&h.address)
 				.bind(target.0)
 				.execute(&mut *tx)
 				.await
 				.wrap_err("recording the place's name and address")?;
+			profile_feed(&mut tx, target, Some(h), &now_s).await?;
 		}
 
 		for obs in &plan.new {
@@ -838,10 +846,8 @@ pub struct ScanWrite<'a> {
 	pub deepest: bool,
 	/// See [`review_archive_core::Scan::post`].
 	pub post: Option<&'a OwnerPost>,
-	/// See [`review_archive_core::Scan::name`].
-	pub name: Option<&'a str>,
-	/// See [`review_archive_core::Scan::address`].
-	pub address: Option<&'a str>,
+	/// See [`review_archive_core::Scan::header`].
+	pub header: Option<&'a Header>,
 	/// An ad-hoc capture: it may record a gap but never closes one.
 	pub ad_hoc: bool,
 	/// See [`Known::initial`]: its new reviews go to hooks, not to the owners' Alerts.
@@ -1287,5 +1293,19 @@ async fn record_capture(tx: &mut SqliteConnection, review: ReviewId, capture: Op
 		.execute(&mut *tx)
 		.await
 		.wrap_err("clearing capture_pending")?;
+	Ok(())
+}
+
+/// A walk of `target`'s place in the profile feed of each GMB tracking it: `header`, or `None` for no place shown.
+async fn profile_feed(tx: &mut SqliteConnection, target: TargetId, header: Option<&Header>, at: &str) -> eyre::Result<()> {
+	sqlx::query(
+		"INSERT INTO profile_feed (gmb_id, seen_at, lang, header) SELECT k.gmb_id, ?, t.lang, ? FROM tracks k JOIN targets t ON t.id = k.target_id WHERE k.target_id = ? ORDER BY k.gmb_id",
+	)
+	.bind(at)
+	.bind(header.map(|h| serde_json::to_string(h).expect("a header serializes")))
+	.bind(target.0)
+	.execute(&mut *tx)
+	.await
+	.wrap_err("writing the profile feed")?;
 	Ok(())
 }

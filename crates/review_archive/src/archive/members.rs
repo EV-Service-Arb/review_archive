@@ -179,6 +179,12 @@ impl Archive {
 		self.store()?.review_feed(after, limit).await
 	}
 
+	/// The profile feed past `after`, `limit` at most: each walk of a tracked place, its header or no place shown.
+	pub async fn profile_feed(&self, after: i64, limit: u32) -> eyre::Result<sa_wire::feeds::ProfilePage> {
+		page(limit)?;
+		self.store()?.profile_feed(after, limit).await
+	}
+
 	/// The GMB's reviews currently gone, newest first, [`sa_wire::feeds::GONE_MAX`] at most.
 	pub async fn gone(&self, gmb: i64) -> eyre::Result<Vec<sa_wire::feeds::GoneReview>> {
 		self.store()?.gone(gmb).await

@@ -23,13 +23,15 @@
 //!   <div class="MyEned"><span class="wiI7pd">Lovely</span></div></div>"#;
 //! let now = "2026-09-26T12:00:00Z".parse().unwrap();
 //! let reviews = maps::parse::cards(html).into_iter().map(|c| maps::observed(c, now)).collect();
-//! let scan = Scan { reviews, coverage: Coverage::DownTo(None), warnings: vec![], cut_after: None, listed: None, rating: None, deepest: false, post: None, name: None, address: None };
+//! let scan = Scan { reviews, coverage: Coverage::DownTo(None), warnings: vec![], cut_after: None, listed: None, rating: None, deepest: false, post: None, header: None };
 //! let plan = reconcile::plan(&Known::default(), &scan);
 //! assert_eq!(plan.new.len(), 1);
 //! assert_eq!(plan.new[0].rating, Some(5));
 //! ```
 
 #![warn(missing_docs)]
+
+pub use sa_wire::feeds::Header;
 
 pub mod dashboards;
 pub mod dto;
@@ -265,10 +267,8 @@ pub struct Scan {
 	pub deepest: bool,
 	/// The owner's latest post, when the source shows one.
 	pub post: Option<OwnerPost>,
-	/// The place's name, when the source showed it.
-	pub name: Option<String>,
-	/// The place's address; only meaningful with `name`, which says the overview was read.
-	pub address: Option<String>,
+	/// The place's header, when the source showed its overview.
+	pub header: Option<Header>,
 }
 
 /// Why a scan fell short of what it was asked.

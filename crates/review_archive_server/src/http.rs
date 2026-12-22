@@ -151,6 +151,7 @@ pub fn router(state: AppState, mfe: Option<&Path>, dev: Option<Dev>) -> Router {
 				.route(feeds::CHARGES, get(charges))
 				.route(feeds::USAGE, get(usage))
 				.route(feeds::REVIEWS, get(review_feed))
+				.route(feeds::PROFILES, get(profile_feed))
 				.route(feeds::NOTIFICATIONS, get(notifications))
 				.route(&format!("{}/{{file}}", feeds::CAPTURES), get(capture_png))
 				.layer(timeout)
@@ -841,6 +842,11 @@ async fn usage(_: Conductor, State(s): State<AppState>, Params(q): Params<FeedQu
 /// Each tracked place's reviews as they appear, go and come back: the feed past `after`.
 async fn review_feed(_: Conductor, State(s): State<AppState>, Params(q): Params<FeedQuery>) -> ApiResult<Json<feeds::ReviewPage>> {
 	Ok(Json(s.archive.review_feed(q.after, q.limit).await?))
+}
+
+/// Each walk of a tracked place, its header or no place shown: the feed past `after`.
+async fn profile_feed(_: Conductor, State(s): State<AppState>, Params(q): Params<FeedQuery>) -> ApiResult<Json<feeds::ProfilePage>> {
+	Ok(Json(s.archive.profile_feed(q.after, q.limit).await?))
 }
 
 /// The Alerts feed past `after`: notes on the places live tracks name, each with their GMBs.

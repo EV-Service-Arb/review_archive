@@ -271,8 +271,7 @@ impl ReviewSource for Listed {
 			rating: Some(4.5),
 			deepest: false,
 			post: None,
-			name: None,
-			address: None,
+			header: None,
 		})
 	}
 }
@@ -284,6 +283,25 @@ struct Fails;
 impl ReviewSource for Fails {
 	async fn scan(&self, _: &Target, _: &Known, _: &mut Meter) -> eyre::Result<Scan> {
 		Err(eyre::eyre!("the page did not load\nsecond line"))
+	}
+}
+
+/// Shows its place's header, and no reviews.
+struct Headed(sa_wire::feeds::Header);
+
+impl ReviewSource for Headed {
+	async fn scan(&self, _: &Target, _: &Known, _: &mut Meter) -> eyre::Result<Scan> {
+		Ok(Scan {
+			reviews: vec![],
+			coverage: Coverage::DownTo(None),
+			warnings: vec![],
+			cut_after: None,
+			listed: None,
+			rating: None,
+			deepest: false,
+			post: None,
+			header: Some(self.0.clone()),
+		})
 	}
 }
 
@@ -300,8 +318,7 @@ impl ReviewSource for Posted {
 			rating: None,
 			deepest: false,
 			post: Some(self.0.clone()),
-			name: None,
-			address: None,
+			header: None,
 		})
 	}
 }
@@ -1766,6 +1783,34 @@ async fn the_conductor_pulls_each_appearance_of_a_review() {
 	let summary: Vec<(&str, i64, u8, bool)> = all.iter().map(|r| (r.review_id.as_str(), r.gmb_id, r.rating, r.gone_at.is_some())).collect();
 	assert_eq!(summary, [("r1", a, 5, false), ("r2", a, 5, false), ("r1", a, 5, true), ("r1", a, 5, false)]);
 	assert_eq!(all[3].first_seen, all[0].first_seen, "back, it is the review first seen then");
+	e.server.abort();
+}
+
+/// Each walk that read a tracked place's overview is in the conductor's profile feed, with its header and the page's language;
+/// a walk that read none is not.
+#[tokio::test]
+async fn the_conductor_pulls_each_walk_of_a_place() {
+	let e = env().await;
+	let alice = e.member(ALICE);
+	let a = e.gmb(ALICE, "a@gmail.com", PLACE).await;
+	let t = e.archive.target(review_archive::core::TargetId(track_of(&alice, a).await.id)).await.unwrap();
+	let header = |name: &str| sa_wire::feeds::Header {
+		name: name.into(),
+		category: Some("Plumber".into()),
+		address: None,
+		phone: Some("+1 647-699-5044".into()),
+		website: None,
+		hours: vec!["Monday, Open 24 hours".into()],
+	};
+	e.archive.record(&Headed(header("Dupont")), &t).await.unwrap();
+	record(&e, t.id.0, vec![review("r1")]).await;
+	e.archive.record(&Headed(header("Dupont - Lyon")), &t).await.unwrap();
+
+	let page: sa_wire::feeds::ProfilePage = as_conductor(&e, &format!("{}?after=0&limit=500", sa_wire::feeds::PROFILES)).await.json().await.unwrap();
+	let seen: Vec<(i64, &str, Option<&str>)> = page.profiles.iter().map(|p| (p.gmb_id, p.lang.as_str(), p.header.as_ref().map(|h| h.name.as_str()))).collect();
+	assert_eq!(seen, [(a, t.lang.as_str(), Some("Dupont")), (a, t.lang.as_str(), Some("Dupont - Lyon"))]);
+	assert_eq!(page.profiles[1].header, Some(header("Dupont - Lyon")));
+	assert_eq!(page.next, page.profiles[1].seq);
 	e.server.abort();
 }
 

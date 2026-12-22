@@ -71,6 +71,21 @@ pub const PANEL_COLLAPSED: &[&str] = &[r#"button[jsaction^="drawer.open"]"#];
 /// The place's name heading: present once the place panel has rendered.
 pub const PLACE_TITLE: &[&str] = &["h1.DUwDvf", r#"[role="main"] h1"#];
 
+/// The place's panel: its overview, the header the walk reads.
+pub const PLACE_PANEL: &[&str] = &[r#"[role="main"]"#];
+
+/// The primary category under the name. Its action, not its label, which is translated.
+pub const PLACE_CATEGORY: &[&str] = &[r#"button[jsaction*=".category"]"#];
+
+/// The phone line of the overview; the number is in the item id too.
+pub const PLACE_PHONE: &[&str] = &[r#"button[data-item-id^="phone:tel:"] .Io6YTe"#, r#"button[data-item-id^="phone:tel:"] .fontBodyMedium"#];
+
+/// The website's link of the overview.
+pub const PLACE_WEBSITE: &[&str] = &[r#"a[data-item-id="authority"]"#];
+
+/// Each day's copy button in the week's hours, its `data-value` the day and its hours ("Monday, Open 24 hours").
+pub const PLACE_HOURS: &str = r#"button[data-value][jsaction*="openhours"]"#;
+
 /// The address line of the overview. Service-area businesses hide it.
 pub const PLACE_ADDRESS: &[&str] = &[r#"button[data-item-id="address"] .Io6YTe"#, r#"button[data-item-id="address"] .fontBodyMedium"#];
 /// The star average under the name ("4.6 stars"). A place without reviews has none.

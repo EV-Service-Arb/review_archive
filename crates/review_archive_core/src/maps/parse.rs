@@ -4,6 +4,7 @@ use scraper::{ElementRef, Html, Node, Selector};
 use serde::Serialize;
 
 use super::selectors as sel;
+use crate::Header;
 
 /// One card as the page renders it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -45,14 +46,25 @@ pub fn owner_post(html: &str) -> Option<Post> {
 	})
 }
 
-/// The place's name, from its overview's heading in `html`.
-pub fn place_name(html: &str) -> Option<String> {
-	first_text(Html::parse_fragment(html).root_element(), sel::PLACE_TITLE)
-}
-
-/// The place's address, from its overview in `html`.
-pub fn place_address(html: &str) -> Option<String> {
-	first_text(Html::parse_fragment(html).root_element(), sel::PLACE_ADDRESS)
+/// The place's header, from its overview's panel in `html`; `None` without its name.
+pub fn header(html: &str) -> Option<Header> {
+	let doc = Html::parse_fragment(html);
+	let root = doc.root_element();
+	let mut hours: Vec<String> = root
+		.select(&selector(sel::PLACE_HOURS))
+		.filter_map(|b| b.value().attr("data-value"))
+		.map(|v| v.split_whitespace().collect::<Vec<_>>().join(" "))
+		.collect();
+	hours.sort();
+	hours.dedup();
+	Some(Header {
+		name: first_text(root, sel::PLACE_TITLE)?,
+		category: first_text(root, sel::PLACE_CATEGORY),
+		address: first_text(root, sel::PLACE_ADDRESS),
+		phone: first_text(root, sel::PLACE_PHONE),
+		website: first(root, sel::PLACE_WEBSITE).and_then(|a| a.value().attr("href")).map(str::to_owned),
+		hours,
+	})
 }
 
 /// Parses every outermost review card in `html`, in document order.
@@ -217,8 +229,18 @@ mod tests {
 			sel::PHOTO,
 			sel::PHOTO_MORE,
 			sel::PHOTO_MORE_COUNT,
+			sel::PLACE_PANEL,
+			sel::PLACE_TITLE,
+			sel::PLACE_CATEGORY,
+			sel::PLACE_ADDRESS,
+			sel::PLACE_PHONE,
+			sel::PLACE_WEBSITE,
 		];
-		for s in lists.iter().flat_map(|l| l.iter()).chain([&sel::CARD, &sel::js::MARKED_CARD, &sel::HISTOGRAM_ROW]) {
+		for s in lists
+			.iter()
+			.flat_map(|l| l.iter())
+			.chain([&sel::CARD, &sel::js::MARKED_CARD, &sel::HISTOGRAM_ROW, &sel::PLACE_HOURS])
+		{
 			// `:has()` is for the browser; scraper does not implement it
 			if !s.contains(":has(") {
 				selector(s);

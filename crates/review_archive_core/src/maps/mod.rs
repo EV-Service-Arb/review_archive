@@ -77,17 +77,15 @@ pub struct Walked {
 	pub total: Option<u64>,
 	/// The star average over `total`, when the page says.
 	pub rating: Option<f64>,
-	/// The place's name, from its overview.
-	pub name: String,
-	/// The place's address, from its overview; a service-area business hides it.
-	pub address: Option<String>,
+	/// The place's header, from its overview.
+	pub header: crate::Header,
 	/// The owner's latest post, from the place's overview.
 	pub post: Option<parse::Post>,
 }
 
 impl Walked {
 	/// The walk of a place that has no reviews: nothing to read, and that is all of it.
-	pub fn empty(page_url: String, name: String, address: Option<String>, post: Option<parse::Post>) -> Self {
+	pub fn empty(page_url: String, header: crate::Header, post: Option<parse::Post>) -> Self {
 		Self {
 			cards: Vec::new(),
 			end: WalkEnd::ReachedEnd,
@@ -96,14 +94,13 @@ impl Walked {
 			sorted: true,
 			total: Some(0),
 			rating: None,
-			name,
-			address,
+			header,
 			post,
 		}
 	}
 
 	/// The walk of a list the policy did not want read: nothing read, nothing judged.
-	pub fn unchanged(page_url: String, name: String, address: Option<String>, total: Option<u64>, rating: Option<f64>, post: Option<parse::Post>) -> Self {
+	pub fn unchanged(page_url: String, header: crate::Header, total: Option<u64>, rating: Option<f64>, post: Option<parse::Post>) -> Self {
 		Self {
 			cards: Vec::new(),
 			end: WalkEnd::Unread,
@@ -112,8 +109,7 @@ impl Walked {
 			sorted: false,
 			total,
 			rating,
-			name,
-			address,
+			header,
 			post,
 		}
 	}
@@ -358,8 +354,7 @@ pub fn scan_of(walked: Walked, now: Timestamp) -> Scan {
 		sorted,
 		total,
 		rating,
-		name,
-		address,
+		header,
 		post,
 		..
 	} = walked;
@@ -378,8 +373,7 @@ pub fn scan_of(walked: Walked, now: Timestamp) -> Scan {
 			published_raw: p.date_raw,
 			text: p.text,
 		}),
-		name: Some(name),
-		address,
+		header: Some(header),
 	}
 }
 
@@ -432,8 +426,14 @@ mod tests {
 			sorted,
 			total,
 			rating: None,
-			name: String::new(),
-			address: None,
+			header: crate::Header {
+				name: String::new(),
+				category: None,
+				address: None,
+				phone: None,
+				website: None,
+				hours: Vec::new(),
+			},
 			post: None,
 		}
 	}
@@ -512,7 +512,7 @@ mod tests {
 
 	#[test]
 	fn a_place_without_reviews_is_an_empty_complete_scan() {
-		let s = NewestFirst::new(&Known::default(), now()).conclude(Walked::empty(String::new(), String::new(), None, None), 200, now());
+		let s = NewestFirst::new(&Known::default(), now()).conclude(Walked::empty(String::new(), walked(vec![], WalkEnd::ReachedEnd, false, None).header, None), 200, now());
 		assert_eq!((s.reviews.len(), s.coverage, s.cut_after), (0, Coverage::Complete, None));
 		assert!(s.warnings.is_empty());
 	}
@@ -669,7 +669,11 @@ mod tests {
 		assert!(p.wants_list(Some(0)));
 		assert!(p.wants_list(None));
 		assert!(!p.wants_list(Some(1)));
-		let s = p.conclude(Walked::unchanged(String::new(), String::new(), None, Some(1), None, None), 200, now());
+		let s = p.conclude(
+			Walked::unchanged(String::new(), walked(vec![], WalkEnd::ReachedEnd, false, None).header, Some(1), None, None),
+			200,
+			now(),
+		);
 		assert_eq!((s.reviews.len(), s.coverage, s.cut_after, s.listed), (0, Coverage::DownTo(None), None, Some(1)));
 		assert!(s.warnings.is_empty());
 

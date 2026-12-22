@@ -59,8 +59,7 @@ impl ReviewSource for Served {
 			rating: None,
 			deepest: false,
 			post: None,
-			name: None,
-			address: None,
+			header: None,
 		})
 	}
 }

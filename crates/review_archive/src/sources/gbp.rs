@@ -170,8 +170,7 @@ impl ReviewSource for GbpSource<'_> {
 		let mut reviews: Vec<Observed> = list.reviews.into_iter().map(observed).collect();
 		let mut warnings = Vec::new();
 		let coverage = list_coverage(reviews.len(), list.total, &mut warnings);
-		let mut name = None;
-		let mut address = None;
+		let mut header = None;
 
 		let wanted: Vec<&Observed> = reviews.iter().filter(|r| known.wants_capture(&r.source_review_id)).collect();
 		if !wanted.is_empty() {
@@ -188,8 +187,7 @@ impl ReviewSource for GbpSource<'_> {
 			};
 			match walked {
 				Ok(walked) => {
-					name = Some(walked.name);
-					address = walked.address;
+					header = Some(walked.header);
 					warnings.extend(walked.warnings);
 					if walked.end.cut_short() && !policy.satisfied() {
 						// an interrupted walk carries its own failure
@@ -214,8 +212,7 @@ impl ReviewSource for GbpSource<'_> {
 			rating: list.rating,
 			deepest: false,
 			post: None,
-			name,
-			address,
+			header,
 		})
 	}
 }

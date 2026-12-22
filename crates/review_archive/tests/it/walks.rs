@@ -152,8 +152,7 @@ impl ReviewSource for Spends {
 			rating: None,
 			deepest: false,
 			post: None,
-			name: None,
-			address: None,
+			header: None,
 		})
 	}
 }
