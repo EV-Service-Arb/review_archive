@@ -1801,6 +1801,7 @@ async fn the_conductor_pulls_each_walk_of_a_place() {
 		phone: Some("+1 647-699-5044".into()),
 		website: None,
 		hours: vec!["Monday, Open 24 hours".into()],
+		closed: None,
 	};
 	e.archive.record(&Headed(header("Dupont")), &t).await.unwrap();
 	record(&e, t.id.0, vec![review("r1")]).await;

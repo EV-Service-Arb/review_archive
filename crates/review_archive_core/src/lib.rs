@@ -31,7 +31,7 @@
 
 #![warn(missing_docs)]
 
-pub use sa_wire::feeds::Header;
+pub use sa_wire::feeds::{Closed, Header};
 
 pub mod dashboards;
 pub mod dto;

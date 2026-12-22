@@ -433,6 +433,7 @@ mod tests {
 				phone: None,
 				website: None,
 				hours: Vec::new(),
+				closed: None,
 			},
 			post: None,
 		}

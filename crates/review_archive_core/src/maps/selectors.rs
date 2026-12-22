@@ -86,6 +86,11 @@ pub const PLACE_WEBSITE: &[&str] = &[r#"a[data-item-id="authority"]"#];
 /// Each day's copy button in the week's hours, its `data-value` the day and its hours ("Monday, Open 24 hours").
 pub const PLACE_HOURS: &str = r#"button[data-value][jsaction*="openhours"]"#;
 
+/// Google's closed mark in the status line under the name, its text in the page's language.
+pub const PLACE_CLOSED: &str = ".fCEvvc";
+/// Within [`PLACE_CLOSED`]: a temporary closure's text is logged (`jslog`), a permanent one's is not.
+pub const PLACE_CLOSED_TEMPORARILY: &str = "span[jslog]";
+
 /// The address line of the overview. Service-area businesses hide it.
 pub const PLACE_ADDRESS: &[&str] = &[r#"button[data-item-id="address"] .Io6YTe"#, r#"button[data-item-id="address"] .fontBodyMedium"#];
 /// The star average under the name ("4.6 stars"). A place without reviews has none.

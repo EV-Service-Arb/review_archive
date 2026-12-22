@@ -2,7 +2,10 @@
 //! with `review_archive serve --dump-html <dir>` and a scan, fix `src/maps/selectors.rs`,
 //! and `cargo insta review`.
 
-use review_archive_core::maps::parse::{self, Card};
+use review_archive_core::{
+	Closed,
+	maps::parse::{self, Card},
+};
 
 fn fixture(name: &str) -> Vec<Card> {
 	let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -221,6 +224,17 @@ fn headers() {
 	assert_eq!(fr.name, "Tour Eiffel", "not the sponsored heading beside it");
 	assert_eq!(fr.address.as_deref(), Some("Av. Gustave Eiffel, 75007 Paris"));
 	assert_eq!(parse::header("<div role=\"main\"></div>"), None, "no name, no header");
+	let closed = |f| parse::header(&html(f)).expect("the overview names it").closed;
+	assert_eq!(
+		[
+			closed("maps_en_temporarily_closed.html"),
+			closed("maps_fr_temporarily_closed.html"),
+			closed("maps_en_permanently_closed.html"),
+			closed("maps_en_overview_no_post.html"),
+		],
+		[Some(Closed::Temporarily), Some(Closed::Temporarily), Some(Closed::Permanently), None],
+		"read by markup, not by the page's language"
+	);
 	insta::assert_yaml_snapshot!(parse::header(&html("maps_en_overview_no_post.html")), @r#"
 	name: ClearDrain Plumber Mississauga
 	category: Plumber
@@ -235,5 +249,6 @@ fn headers() {
 	  - "Thursday, Open 24 hours"
 	  - "Tuesday, Open 24 hours"
 	  - "Wednesday, Open 24 hours"
+	closed: ~
 	"#);
 }

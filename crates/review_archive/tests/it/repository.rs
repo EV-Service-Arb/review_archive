@@ -668,6 +668,7 @@ async fn a_scan_names_its_place() {
 				phone: None,
 				website: None,
 				hours: vec![],
+				closed: None,
 			}),
 			..cut(vec![], None).unwrap()
 		})

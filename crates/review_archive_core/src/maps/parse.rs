@@ -4,7 +4,7 @@ use scraper::{ElementRef, Html, Node, Selector};
 use serde::Serialize;
 
 use super::selectors as sel;
-use crate::Header;
+use crate::{Closed, Header};
 
 /// One card as the page renders it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -64,6 +64,13 @@ pub fn header(html: &str) -> Option<Header> {
 		phone: first_text(root, sel::PLACE_PHONE),
 		website: first(root, sel::PLACE_WEBSITE).and_then(|a| a.value().attr("href")).map(str::to_owned),
 		hours,
+		closed: root
+			.select(&selector(sel::PLACE_CLOSED))
+			.next()
+			.map(|mark| match mark.select(&selector(sel::PLACE_CLOSED_TEMPORARILY)).next() {
+				Some(_) => Closed::Temporarily,
+				None => Closed::Permanently,
+			}),
 	})
 }
 
@@ -236,11 +243,14 @@ mod tests {
 			sel::PLACE_PHONE,
 			sel::PLACE_WEBSITE,
 		];
-		for s in lists
-			.iter()
-			.flat_map(|l| l.iter())
-			.chain([&sel::CARD, &sel::js::MARKED_CARD, &sel::HISTOGRAM_ROW, &sel::PLACE_HOURS])
-		{
+		for s in lists.iter().flat_map(|l| l.iter()).chain([
+			&sel::CARD,
+			&sel::js::MARKED_CARD,
+			&sel::HISTOGRAM_ROW,
+			&sel::PLACE_HOURS,
+			&sel::PLACE_CLOSED,
+			&sel::PLACE_CLOSED_TEMPORARILY,
+		]) {
 			// `:has()` is for the browser; scraper does not implement it
 			if !s.contains(":has(") {
 				selector(s);
