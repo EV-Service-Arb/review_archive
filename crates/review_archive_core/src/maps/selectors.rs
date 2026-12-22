@@ -86,7 +86,9 @@ pub const PLACE_WEBSITE: &[&str] = &[r#"a[data-item-id="authority"]"#];
 /// Each day's copy button in the week's hours, its `data-value` the day and its hours ("Monday, Open 24 hours").
 pub const PLACE_HOURS: &str = r#"button[data-value][jsaction*="openhours"]"#;
 
-/// Google's closed mark in the status line under the name, its text in the page's language.
+/// The status lines under the name (its rating, category, a closed mark): read, or whether it is open is not known.
+pub const PLACE_STATUS: &str = ".TIHn2 .LBgpqf";
+/// Google's closed mark in [`PLACE_STATUS`], its text in the page's language.
 pub const PLACE_CLOSED: &str = ".fCEvvc";
 /// Within [`PLACE_CLOSED`]: a temporary closure's text is logged (`jslog`), a permanent one's is not.
 pub const PLACE_CLOSED_TEMPORARILY: &str = "span[jslog]";

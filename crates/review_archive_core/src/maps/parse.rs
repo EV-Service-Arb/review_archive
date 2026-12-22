@@ -46,8 +46,9 @@ pub fn owner_post(html: &str) -> Option<Post> {
 	})
 }
 
-/// The place's header, from its overview's panel in `html`; `None` without its name.
-pub fn header(html: &str) -> Option<Header> {
+/// The place's header, from its overview's panel in `html`; `None` without its name, `Err` the selector its
+/// status lines were not found by.
+pub fn header(html: &str) -> Option<Result<Header, &'static str>> {
 	let doc = Html::parse_fragment(html);
 	let root = doc.root_element();
 	let mut hours: Vec<String> = root
@@ -57,21 +58,25 @@ pub fn header(html: &str) -> Option<Header> {
 		.collect();
 	hours.sort();
 	hours.dedup();
-	Some(Header {
-		name: first_text(root, sel::PLACE_TITLE)?,
+	let name = first_text(root, sel::PLACE_TITLE)?;
+	let Some(status) = root.select(&selector(sel::PLACE_STATUS)).next() else {
+		return Some(Err(sel::PLACE_STATUS));
+	};
+	Some(Ok(Header {
+		name,
 		category: first_text(root, sel::PLACE_CATEGORY),
 		address: first_text(root, sel::PLACE_ADDRESS),
 		phone: first_text(root, sel::PLACE_PHONE),
 		website: first(root, sel::PLACE_WEBSITE).and_then(|a| a.value().attr("href")).map(str::to_owned),
 		hours,
-		closed: root
+		closed: status
 			.select(&selector(sel::PLACE_CLOSED))
 			.next()
 			.map(|mark| match mark.select(&selector(sel::PLACE_CLOSED_TEMPORARILY)).next() {
 				Some(_) => Closed::Temporarily,
 				None => Closed::Permanently,
 			}),
-	})
+	}))
 }
 
 /// Parses every outermost review card in `html`, in document order.
@@ -248,6 +253,7 @@ mod tests {
 			&sel::js::MARKED_CARD,
 			&sel::HISTOGRAM_ROW,
 			&sel::PLACE_HOURS,
+			&sel::PLACE_STATUS,
 			&sel::PLACE_CLOSED,
 			&sel::PLACE_CLOSED_TEMPORARILY,
 		]) {

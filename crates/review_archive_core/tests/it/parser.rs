@@ -4,7 +4,10 @@
 
 use review_archive_core::{
 	Closed,
-	maps::parse::{self, Card},
+	maps::{
+		parse::{self, Card},
+		selectors as sel,
+	},
 };
 
 fn fixture(name: &str) -> Vec<Card> {
@@ -220,11 +223,11 @@ fn owner_posts() {
 
 #[test]
 fn headers() {
-	let fr = parse::header(&html("maps_fr_limited_view.html")).expect("the overview names it");
+	let fr = parse::header(&html("maps_fr_limited_view.html")).expect("the overview names it").unwrap();
 	assert_eq!(fr.name, "Tour Eiffel", "not the sponsored heading beside it");
 	assert_eq!(fr.address.as_deref(), Some("Av. Gustave Eiffel, 75007 Paris"));
 	assert_eq!(parse::header("<div role=\"main\"></div>"), None, "no name, no header");
-	let closed = |f| parse::header(&html(f)).expect("the overview names it").closed;
+	let closed = |f| parse::header(&html(f)).expect("the overview names it").unwrap().closed;
 	assert_eq!(
 		[
 			closed("maps_en_temporarily_closed.html"),
@@ -235,7 +238,9 @@ fn headers() {
 		[Some(Closed::Temporarily), Some(Closed::Temporarily), Some(Closed::Permanently), None],
 		"read by markup, not by the page's language"
 	);
-	insta::assert_yaml_snapshot!(parse::header(&html("maps_en_overview_no_post.html")), @r#"
+	let renamed = html("maps_en_overview_no_post.html").replace(r#"class="LBgpqf""#, r#"class="renamed""#);
+	assert_eq!(parse::header(&renamed), Some(Err(sel::PLACE_STATUS)), "its status lines unrecognised: not known open");
+	insta::assert_yaml_snapshot!(parse::header(&html("maps_en_overview_no_post.html")).unwrap().unwrap(), @r#"
 	name: ClearDrain Plumber Mississauga
 	category: Plumber
 	address: "1815 Lakeshore Rd W, Mississauga, ON L5J 1J6, Canada"

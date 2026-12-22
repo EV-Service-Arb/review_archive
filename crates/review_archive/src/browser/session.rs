@@ -182,7 +182,9 @@ impl Page<'_> {
 			return Err(SessionError::new_signed_out());
 		}
 		let post = parse::owner_post(&self.eval::<String>(js::FIRST_HTML, sel::OWNER_POST).await?);
-		let header = parse::header(&self.eval::<String>(js::FIRST_HTML, sel::PLACE_PANEL).await?);
+		let header = parse::header(&self.eval::<String>(js::FIRST_HTML, sel::PLACE_PANEL).await?)
+			.transpose()
+			.map_err(|s| markup_changed("reading whether the place is closed", &[s]))?;
 		if !has_reviews_tab {
 			if self.eval::<bool>(js::HAS_TEXT, sel::LIMITED_VIEW_TEXT).await? {
 				return Err(SessionError::new_limited_view());
