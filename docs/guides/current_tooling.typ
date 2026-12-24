@@ -19,14 +19,14 @@ Knows to respect authority of information source (10 levels) and adjust for age 
 *setup*: it follows the global standard, so register acc on #link("https://sav.evinvest.ltd"), then:
 - *claude*: run (or just tell your agent to do it)
   ```sh
-  claude mcp add --scope user --transport http service-arb https://sa.evinvest.ltd/playbook_mcp
+  claude mcp add --scope user --transport http service-arb https://sa.evinvest.ltd/mcp
   ```
 - *codex*: (or again, - just tell it to do it)
   ```sh
-  codex mcp add service-arb --url https://sa.evinvest.ltd/playbook_mcp
+  codex mcp add service-arb --url https://sa.evinvest.ltd/mcp
   ```
 - *ChatGPT* in browser:
-  Settings → Apps & Connectors → Advanced: turn on *Developer mode*. Then *Create*: name `service-arb`, URL #link("https://sa.evinvest.ltd/playbook_mcp")[`https://sa.evinvest.ltd/playbook_mcp`], authentication OAuth. Select it in a chat under *+* → Developer mode | *Connect* on the connector
+  Settings → Apps & Connectors → Advanced: turn on *Developer mode*. Then *Create*: name `service-arb`, URL #link("https://sa.evinvest.ltd/mcp")[`https://sa.evinvest.ltd/mcp`], authentication OAuth. Select it in a chat under *+* → Developer mode | *Connect* on the connector
 - *anywhere* else:
   it's done by the global standard, just ask the agent
 
