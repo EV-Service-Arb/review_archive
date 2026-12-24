@@ -77,6 +77,9 @@ len_zero = "allow"
 result_large_err = "allow" # typed errors carry their backtrace and span trace; each reports a failed network round-trip
 if_not_else = "warn"
 integer_division = "warn"
+disallowed_methods = "deny"
+len_without_is_empty = "allow"
+undocumented_unsafe_blocks = "warn"
 
 [workspace.lints.rust]
 stable_features = "allow"
